@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0f172a">
+  <title>Home Utilities Analytics</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/png" href="./icons/icon-192.png">
+  <link rel="apple-touch-icon" href="./icons/icon-192.png">
+  <link rel="stylesheet" href="./styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.3/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <header class="app-header">
+    <div class="brand">
+      <img src="./icons/icon-192.png" alt="App icon">
+      <div>
+        <h1>Home Utilities Analytics</h1>
+        <span id="syncStatus" class="status-pill demo">Demo Data</span>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button id="btnAddEntry" class="btn btn-primary">+ Log / Update Month</button>
+      <button id="btnSync" class="btn">Sync Sheet</button>
+      <button id="btnSettings" class="btn">Settings</button>
+      <button id="btnTheme" class="btn" title="Toggle Dark Mode">Theme</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="controls-bar">
+      <nav class="tabs" role="tablist">
+        <button class="tab-btn active" data-tab="overview">Overview &amp; Trends</button>
+        <button class="tab-btn" data-tab="heatmaps">Heatmaps</button>
+        <button class="tab-btn" data-tab="seasonal">Seasonal Profiles</button>
+        <button class="tab-btn" data-tab="rates">Rates &amp; Mix</button>
+        <button class="tab-btn" data-tab="ledger">Ledger</button>
+      </nav>
+      <div class="scope-controls">
+        <label for="scopeSelect">Timeframe:</label>
+        <select id="scopeSelect"></select>
+      </div>
+    </section>
+
+    <section class="kpi-grid" id="kpiGrid"></section>
+
+    <!-- TAB 1: OVERVIEW & TRENDS -->
+    <section id="tab-overview" class="panel active">
+      <div class="chart-grid">
+        <div class="chart-card full">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Monthly Cost Composition &amp; 12-Month Rolling Average</h2>
+              <div class="card-subtitle">Stacked monthly costs for Electric+Water, Gas, and Internet with trailing 12-month average</div>
+            </div>
+          </div>
+          <div class="canvas-wrap tall"><canvas id="chartMonthlyStack"></canvas></div>
+        </div>
+
+        <div class="chart-card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Annual Spending by Category</h2>
+              <div class="card-subtitle">Full calendar years (12 months recorded)</div>
+            </div>
+            <select id="annualModeSelect">
+              <option value="stacked">Stacked Bar</option>
+              <option value="line">Multi-Line</option>
+            </select>
+          </div>
+          <div class="canvas-wrap"><canvas id="chartAnnualSpend"></canvas></div>
+        </div>
+
+        <div class="chart-card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Annual Physical Usage Trend</h2>
+              <div class="card-subtitle">Total metered consumption per full year</div>
+            </div>
+            <select id="usageMetricSelect">
+              <option value="electric">Electric (kWh)</option>
+              <option value="water">Water (Units)</option>
+              <option value="gasTh">Gas (Therms)</option>
+            </select>
+          </div>
+          <div class="canvas-wrap"><canvas id="chartAnnualUsage"></canvas></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: HEATMAPS -->
+    <section id="tab-heatmaps" class="panel">
+      <div class="chart-grid">
+        <div class="chart-card full">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Month-by-Year Intensity Matrix</h2>
+              <div class="card-subtitle">Click any cell to open that month in the editor</div>
+            </div>
+            <select id="heatmapMetricSelect">
+              <option value="all">Show All 3 Primary Heatmaps</option>
+              <option value="electric">Electric Usage (kWh)</option>
+              <option value="gasTh">Gas Usage (Therms)</option>
+              <option value="totalUtilities">Total Monthly Utilities ($)</option>
+              <option value="water">Water Usage (Units)</option>
+            </select>
+          </div>
+          <div id="heatmapContainer"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: SEASONAL PROFILES -->
+    <section id="tab-seasonal" class="panel">
+      <div class="chart-card full" style="margin-bottom: 1rem;">
+        <div class="card-header" style="margin-bottom: 0;">
+          <div>
+            <h2 class="card-title">Seasonal Fingerprint Comparison</h2>
+            <div class="card-subtitle">Selected year actuals vs. historical median, interquartile range (25th to 75th), and 10th to 90th percentile band</div>
+          </div>
+          <div class="scope-controls">
+            <label for="seasonalYearSelect">Compare Year:</label>
+            <select id="seasonalYearSelect"></select>
+          </div>
+        </div>
+      </div>
+      <div class="chart-grid">
+        <div class="chart-card">
+          <div class="card-header"><h3 class="card-title">Electric Usage (kWh)</h3></div>
+          <div class="canvas-wrap"><canvas id="chartSeasonElec"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <div class="card-header"><h3 class="card-title">Water Usage (Units)</h3></div>
+          <div class="canvas-wrap"><canvas id="chartSeasonWater"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <div class="card-header"><h3 class="card-title">Gas Usage (Therms)</h3></div>
+          <div class="canvas-wrap"><canvas id="chartSeasonGas"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <div class="card-header"><h3 class="card-title">Total Utility Bill ($)</h3></div>
+          <div class="canvas-wrap"><canvas id="chartSeasonTotal"></canvas></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: RATES & MIX -->
+    <section id="tab-rates" class="panel">
+      <div class="chart-grid">
+        <div class="chart-card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Gas Volume vs. Winter Effective Rate ($/TH)</h2>
+              <div class="card-subtitle">Annual therms vs. average rate in heating months (&ge;50 TH)</div>
+            </div>
+          </div>
+          <div class="canvas-wrap"><canvas id="chartGasRate"></canvas></div>
+        </div>
+
+        <div class="chart-card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Internet Bill Regime Shifts</h2>
+              <div class="card-subtitle">Monthly step-changes in internet charges</div>
+            </div>
+          </div>
+          <div class="canvas-wrap"><canvas id="chartInternetStep"></canvas></div>
+        </div>
+
+        <div class="chart-card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Cost Share Breakdown</h2>
+              <div class="card-subtitle">Category share for selected timeframe</div>
+            </div>
+          </div>
+          <div class="canvas-wrap"><canvas id="chartCostShare"></canvas></div>
+        </div>
+
+        <div class="chart-card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Monthly Bill Distribution</h2>
+              <div class="card-subtitle">Average monthly bill by calendar month (selected timeframe)</div>
+            </div>
+          </div>
+          <div class="canvas-wrap"><canvas id="chartMonthAvg"></canvas></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: LEDGER -->
+    <section id="tab-ledger" class="panel">
+      <div class="chart-card full">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Monthly Utility Ledger</h2>
+            <div class="card-subtitle">Filtered by current timeframe selection</div>
+          </div>
+          <div class="header-actions">
+            <button id="btnExportCsv" class="btn">Export CSV</button>
+          </div>
+        </div>
+        <div class="ledger-wrap">
+          <table class="ledger-list">
+            <thead>
+              <tr>
+                <th>Year</th>
+                <th>Month</th>
+                <th>Electric</th>
+                <th>Water</th>
+                <th>Yard Water</th>
+                <th>Gas (TH)</th>
+                <th>Elec+Water</th>
+                <th>Gas ($)</th>
+                <th>Internet</th>
+                <th>Total</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="ledgerBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODAL: LOG / UPDATE MONTH -->
+  <div id="entryModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <h2>Log or Update Monthly Utilities</h2>
+        <button class="btn" data-close="entryModal">Close</button>
+      </div>
+      <form id="entryForm">
+        <div class="form-grid">
+          <div class="field">
+            <label for="inYear">Year</label>
+            <input type="number" id="inYear" min="2000" max="2100" required>
+          </div>
+          <div class="field">
+            <label for="inMonth">Month</label>
+            <select id="inMonth" required>
+              <option>Jan</option><option>Feb</option><option>Mar</option><option>Apr</option>
+              <option>May</option><option>Jun</option><option>Jul</option><option>Aug</option>
+              <option>Sep</option><option>Oct</option><option>Nov</option><option>Dec</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="inElectric">Electric (kWh)</label>
+            <input type="number" step="0.1" id="inElectric" placeholder="e.g. 850">
+          </div>
+          <div class="field">
+            <label for="inWater">Water (Units)</label>
+            <input type="number" step="0.1" id="inWater" placeholder="e.g. 520">
+          </div>
+          <div class="field">
+            <label for="inYardWater">Yard Water</label>
+            <input type="number" step="0.1" id="inYardWater" value="0">
+          </div>
+          <div class="field">
+            <label for="inGasTh">Gas (Therms)</label>
+            <input type="number" step="0.1" id="inGasTh" placeholder="e.g. 65">
+          </div>
+          <div class="field">
+            <label for="inElecWaterCost">Electric + Water ($)</label>
+            <input type="number" step="0.01" id="inElecWaterCost" placeholder="0.00">
+          </div>
+          <div class="field">
+            <label for="inGasCost">Gas ($)</label>
+            <input type="number" step="0.01" id="inGasCost" placeholder="0.00">
+          </div>
+          <div class="field full">
+            <label for="inInternetCost">Internet ($)</label>
+            <input type="number" step="0.01" id="inInternetCost" placeholder="70.00">
+          </div>
+        </div>
+        <div class="total-preview">
+          <span>Calculated Total Utilities</span>
+          <span id="calcTotalPreview">$0.00</span>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn" data-close="entryModal">Cancel</button>
+          <button type="submit" id="btnSaveEntry" class="btn btn-primary">Save to Google Sheet</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: SETTINGS & TSV IMPORT -->
+  <div id="settingsModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <h2>Spreadsheet Sync Settings</h2>
+        <button class="btn" data-close="settingsModal">Close</button>
+      </div>
+      <form id="settingsForm">
+        <div class="form-grid">
+          <div class="field full">
+            <label for="cfgUrl">Google Apps Script Web App URL (/exec)</label>
+            <input type="text" id="cfgUrl" placeholder="https://script.google.com/macros/s/.../exec">
+          </div>
+          <div class="field full">
+            <label for="cfgToken">Secret API Token (stored only in this browser)</label>
+            <input type="password" id="cfgToken" placeholder="Enter your Script Property API_TOKEN">
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" id="btnClearConfig" class="btn">Clear Credentials</button>
+          <button type="submit" class="btn btn-primary">Save &amp; Sync</button>
+        </div>
+      </form>
+
+      <hr style="border: none; border-top: 1px solid var(--border); margin: 1.25rem 0;">
+
+      <div class="field full">
+        <label for="tsvPaste">Local TSV Preview / Import (stays in browser only)</label>
+        <textarea id="tsvPaste" rows="4" placeholder="Optional: paste tab-separated spreadsheet rows here to preview charts offline before connecting Apps Script"></textarea>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="btnImportTsv" class="btn">Load Pasted TSV Locally</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+  <script src="./app.js"></script>
+</body>
+</html>
