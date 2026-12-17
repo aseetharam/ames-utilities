@@ -47,7 +47,7 @@ button,input,select,textarea{font:inherit;color:inherit}
   <div class="wrap">
     <div class="brand"><h1>Ames utility bills</h1><span id="status">Loading bills</span></div>
     <nav class="tabs" id="tabs" aria-label="Sections">
-      <a href="#overview">Overview</a><a href="#electric">Electricity</a><a href="#water">Water</a><a href="#costs">Costs</a><a href="#bills">Bills</a>
+      <a href="#overview">Overview</a><a href="#electric">Electricity</a><a href="#water">Water</a><a href="#costs">Costs</a><a href="#longterm">Long term</a><a href="#bills">Bills</a>
     </nav>
     <div class="chips" id="chips" role="group" aria-label="Date range and usage basis"></div>
   </div>
@@ -96,6 +96,7 @@ th{font:500 12px var(--cond);color:var(--ink2);position:sticky;top:0;background:
 .heat td:first-child{text-align:left;color:var(--ink2)}
 .heat th{position:static;text-align:center}
 .heat .h0{background:var(--h0);color:var(--ht-lo)}.heat .h1{background:var(--h1);color:var(--ht-lo)}.heat .h2{background:var(--h2);color:var(--ht-lo)}.heat .h3{background:var(--h3);color:#fff}.heat .h4{background:var(--h4);color:var(--ht-hi)}.heat .h5{background:var(--h5);color:var(--ht-hi)}.heat .h6{background:var(--h6);color:var(--ht-hi)}
+.heat.long{width:auto;min-width:100%}.heat.long td,.heat.long th{min-width:38px;font-size:11.5px;padding:5px 3px}.heat.long td:first-child,.heat.long th:first-child{position:sticky;left:0;background:var(--surface);min-width:44px;z-index:1}.heat.long td:last-child{font-weight:600}
 .heat .avg td{font-weight:600;border-top:1px solid var(--line)}
 .dv{display:grid;grid-template-columns:minmax(96px,auto) minmax(0,1fr) auto;gap:6px 8px;align-items:center;font-size:12.5px;margin-top:10px}
 .dv .trk{position:relative;height:14px}
@@ -175,9 +176,31 @@ details.card>summary{cursor:pointer;font:600 15px var(--cond);list-style-positio
           <div class="msg" id="formMsg" role="status"></div>
         </form>
       </details>
+      <details class="card wide" id="histBox">
+        <summary>Monthly history, gas and internet</summary>
+        <p class="note">One row per bill month for the long-term charts. Enter gas and internet here each month. Where a full city bill is on file for the month, its kWh, water and amount are used in place of the values here.</p>
+        <form id="histForm" novalidate>
+          <div class="fields" style="margin-top:10px">
+            <label>Bill month<input id="h_ym" type="month"></label>
+            <label>Gas used (therms)<input id="h_therms" type="text" inputmode="decimal" autocomplete="off"></label>
+            <label>Gas bill $<input id="h_gasD" type="text" inputmode="decimal" autocomplete="off"></label>
+            <label>Internet $<input id="h_netD" type="text" inputmode="decimal" autocomplete="off"></label>
+            <label>Electricity (kWh)<input id="h_kwh" type="text" inputmode="decimal" autocomplete="off"></label>
+            <label>Water (cu ft)<input id="h_water" type="text" inputmode="decimal" autocomplete="off"></label>
+            <label>Yard meter (cu ft)<input id="h_yard" type="text" inputmode="decimal" autocomplete="off"></label>
+            <label>City bill $<input id="h_cityD" type="text" inputmode="decimal" autocomplete="off"></label>
+            <label class="span2">Note (shown as a marker on the long-term charts)<input id="h_note" type="text" autocomplete="off"></label>
+          </div>
+          <div class="actions" style="margin:10px 0 0">
+            <button class="btn pri" type="submit">Save month</button>
+            <button class="btn" type="button" id="btnExportH">Download history CSV</button>
+          </div>
+          <div class="msg" id="histMsg" role="status"></div>
+        </form>
+      </details>
       <details class="card wide" id="importBox">
         <summary>Import bills from a file or pasted table</summary>
-        <p class="note">Accepts the TSV or CSV layout of the original spreadsheet (first row is the header). Bills are matched on bill date, so importing the same file twice does not duplicate anything.</p>
+        <p class="note">Accepts the TSV or CSV layout of the detailed bill spreadsheet, or the monthly history table (columns Year, Month, Electric, Water, Yard Water, Gas (TH), Electric+Water, Gas, Internet). The first row is the header. Rows are matched on bill date or month, so importing twice does not duplicate anything.</p>
         <div class="fields" style="margin-top:10px">
           <label class="span2">Choose a .tsv or .csv file<input type="file" id="impFile" accept=".tsv,.csv,.txt,text/csv,text/tab-separated-values"></label>
           <label class="span2">Or paste rows here<textarea id="impText" spellcheck="false"></textarea></label>
@@ -293,11 +316,12 @@ async function pull(){
   const j=await api({action:'list'}),rows=(j.rows||[]).map(fromRow).filter(b=>b.billDate);
   sheetEmpty=!rows.length;
   if(rows.length||!raw.length)setBills(rows);
+  const hs=(j.history||[]).map(fromHRow).filter(Boolean);if(hs.length||!hist.length)setHist(hs);
 }
 async function flush(){
   if(syncing||!cfg.url)return;syncing=true;
   try{
-    while(outbox.length){const op=outbox[0];await api(op.op==='put'?{action:'put',rows:op.rows}:{action:'delete',billDate:op.billDate});outbox.shift();lsSet(LSQ,outbox)}
+    while(outbox.length){const op=outbox[0];await api(op.op==='put'?{action:'put',rows:op.rows}:op.op==='hput'?{action:'putHistory',rows:op.rows}:{action:'delete',billDate:op.billDate});outbox.shift();lsSet(LSQ,outbox)}
     await pull();mode='synced';lastErr='';
   }catch(e){mode='offline';lastErr=e&&e.message||''}
   syncing=false;render();
@@ -308,12 +332,26 @@ async function putMany(list){
   if(cfg.url){queue({op:'put',rows:list.map(b=>rowOf(enrich(b)))});await flush()}
 }
 const putBill=b=>putMany([b]);
+const hRow=h=>{const[y,m]=h.ym.split('-');return{'Year':+y,'Month':MON[+m-1],'Electric':h.kwh??'','Water':h.water??'','Yard Water':h.yard??'','Gas (TH)':h.therms??'','Electric+Water':h.cityD??'','Gas':h.gasD??'','Internet':h.netD??'','Total':h.cityD==null?'':r2(h.cityD+(h.gasD||0)+(h.netD||0)),'Notes':h.note||''}};
+function fromHRow(o){
+  const mi=MON.findIndex(x=>x.toLowerCase()===String(o['Month']||'').slice(0,3).toLowerCase()),y=parseInt(o['Year'],10);if(!y||mi<0)return null;
+  const h={ym:y+'-'+String(mi+1).padStart(2,'0')},map={kwh:'Electric',water:'Water',yard:'Yard Water',therms:'Gas (TH)',cityD:'Electric+Water',gasD:'Gas',netD:'Internet'};
+  for(const k in map){let v=o[map[k]];if(v==null||v==='')continue;v=typeof v==='number'?v:Number(String(v).replace(/[$,]/g,''));if(isFinite(v))h[k]=v}
+  if(o['Notes'])h.note=String(o['Notes']);return h;
+}
+async function putHist(list){
+  list=mergeHist(list);const ids=new Set(list.map(h=>h.ym));setHist(hist.filter(h=>!ids.has(h.ym)).concat(list));
+  if(cfg.url){queue({op:'hput',rows:list.map(hRow)});await flush()}
+}
+function saveFile(name,text){const a=el('a',{href:URL.createObjectURL(new Blob([text],{type:'text/csv'})),download:name});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
 async function dropBill(id){
   setBills(raw.filter(x=>x.billDate!==id));
   if(cfg.url){queue({op:'delete',billDate:id});await flush()}
 }
 async function initStore(){
   const c=lsGet(LS,[]);if(Array.isArray(c)&&c.length)setBills(c);
+  const hc=lsGet('ames-utility-history-v1',[]);if(Array.isArray(hc)&&hc.length)setHist(hc);
+  if(Array.isArray(window.__TEST_HIST))setHist(window.__TEST_HIST);
   if(Array.isArray(window.__TEST_BILLS))setBills(window.__TEST_BILLS);
   mode=cfg.url?'loading':'local';render();
   addEventListener('online',flush);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&cfg.url)flush()});
@@ -609,6 +647,97 @@ function vCosts(v,f){
   eventList(g,f);
 }
 
+/* ---------- long-term monthly history ---------- */
+const LSH='ames-utility-history-v1',HK=['kwh','water','yard','therms','cityD','gasD','netD'];
+let hist=[],pendingHist=null;
+function setHist(list){hist=list.filter(h=>h&&/^\d{4}-\d{2}$/.test(h.ym)).sort((a,b)=>a.ym<b.ym?-1:1);try{localStorage.setItem(LSH,JSON.stringify(hist))}catch(e){}}
+const mergeHist=list=>list.map(h=>({...(hist.find(x=>x.ym===h.ym)||{}),...h}));
+/* one record per bill month: the history row, overridden by the detailed city bill when there is one */
+function monthly(){
+  const map=new Map();
+  for(const h of hist)map.set(h.ym,{ym:h.ym,kwh:h.kwh,water:h.water,yard:h.yard,therms:h.therms,city:h.cityD,gas:h.gasD,net:h.netD,note:h.note});
+  for(const b of all){const k=b.billDate.slice(0,7),m=map.get(k)||{ym:k};if(b.kwh!=null)m.kwh=b.kwh;if(b.wUse!=null)m.water=b.wUse;m.city=b.amt;m.full=true;if(b.notes)m.note=m.note?m.note+'; '+b.notes:b.notes;map.set(k,m)}
+  return[...map.values()].sort((a,b)=>a.ym<b.ym?-1:1).map(m=>{const[y,mo]=m.ym.split('-').map(Number),s=y*12+mo-2;m.y=Math.floor(s/12);m.m=s%12;m.s=s;m.lab=MON[m.m]+' '+m.y;m.bill=MON[mo-1]+' '+y;m.tot=m.city==null?null:r2(m.city+(m.gas||0)+(m.net||0));return m});
+}
+function heatLong(parent,title,sub,M,key,unit){
+  const k=card(parent,title,sub,true);k.legend.remove();k.plot.remove();
+  const vals=M.map(m=>m[key]).filter(v=>v!=null);if(!vals.length){k.c.append(el('div',{class:'empty',text:'No readings yet.'}));return}
+  const lo=Math.min(...vals),hi=Math.max(...vals),ys=[...new Set(M.map(m=>m.y))].sort().reverse(),t=el('table',{class:'heat long'}),hr=el('tr',{},el('th',{text:''}));
+  MON.forEach(mm=>hr.append(el('th',{text:mm})));hr.append(el('th',{text:'Year'}));t.append(el('thead',{},hr));const tb=el('tbody');
+  for(const yv of ys){const tr=el('tr',{},el('td',{text:String(yv)}));let tot=0,n=0;
+    for(let mi=0;mi<12;mi++){const m=M.find(x=>x.y===yv&&x.m===mi),v=m?m[key]:null;if(v==null){tr.append(el('td',{text:''}));continue}tot+=v;n++;tr.append(el('td',{class:'h'+Math.min(6,Math.floor((v-lo)/((hi-lo)||1)*7)),text:num(v)}))}
+    tr.append(el('td',{text:n?num(tot)+(n<12?'*':''):''}));tb.append(tr)}
+  t.append(tb);k.c.append(el('div',{style:'margin-top:8px;overflow-x:auto'},t));
+  note(k,unit+' by month of service. Darker cells are higher. An asterisk marks a year with fewer than 12 months of readings.');
+}
+function vLong(v){
+  const M=monthly(),n=M.length;
+  if(!n){v.append(el('div',{class:'card empty',text:'No monthly history yet. Open the Bills tab and import the history table, or add a month.'}));return}
+  const L=M.slice(-12),P=M.slice(-24,-12),has=P.length===12,tiles=el('div',{class:'tiles'});v.append(tiles);
+  const dl=(f,text)=>has&&sum(P,f)?{pct:pct(sum(L,f),sum(P,f)),text}:{text:'latest 12 months'};
+  tile(tiles,'On file',String(n),'months',{text:M[0].lab+' to '+M[n-1].lab});
+  tile(tiles,'Household, last 12',usd(sum(L,m=>m.tot)),'',dl(m=>m.tot,'city bill, gas and internet vs the 12 before'));
+  tile(tiles,'Electricity, last 12',num(sum(L,m=>m.kwh)),'kWh',dl(m=>m.kwh,'vs the 12 before'));
+  tile(tiles,'Gas, last 12',num(sum(L,m=>m.therms)),'therms',dl(m=>m.therms,'vs the 12 before'));
+  const g=el('div',{class:'grid',style:'margin-top:12px'});v.append(g);
+  const labels=M.map(m=>m.lab),titles=M.map(m=>m.lab+' service · '+m.bill+' bill'),step=n>96?2:1,ticks=[];
+  M.forEach((m,i)=>{if(m.m===0&&m.y%step===0)ticks.push({i,text:"'"+String(m.y).slice(2)})});
+  let en=0;const ev=[];M.forEach((m,i)=>{if(m.note)ev.push({i,n:++en,m})});
+  const roll=f=>M.map((m,i)=>i<11?null:sum(M.slice(i-11,i+1),f)),avg=key=>M.map((m,i)=>{if(i<11)return null;const w=M.slice(i-11,i+1).filter(x=>x[key]!=null);return w.length<10?null:sum(w,x=>x[key])/w.length});
+  const ys=[...new Set(M.map(m=>m.y))].sort(),by=yv=>M.filter(m=>m.y===yv),part=yv=>by(yv).length<12;
+  xy(card(g,'Household cost by year','City bill (electricity, water, sewer, fees), gas and internet. Years marked * are incomplete.',true),{labels:ys.map(yv=>yv+(part(yv)?'*':'')),xname:'Year',ticks:ys.map((yv,i)=>({i,text:"'"+String(yv).slice(2)+(part(yv)?'*':'')})),h:230,fmt:x=>usd(x),
+    series:[{name:'City utilities',type:'stack',color:'var(--s1)',vals:ys.map(yv=>sum(by(yv),m=>m.city))},{name:'Gas',type:'stack',color:'var(--s2)',vals:ys.map(yv=>sum(by(yv),m=>m.gas))},{name:'Internet',type:'stack',color:'var(--s3)',vals:ys.map(yv=>sum(by(yv),m=>m.net))}]});
+  xy(card(g,'Twelve-month running totals','Dollars over the latest 12 months at each point, so seasons cancel out'),{labels,titles,ticks,fmt:x=>usd(x),
+    series:[{name:'City utilities',type:'line',color:'var(--s1)',vals:roll(m=>m.city)},{name:'Gas',type:'line',color:'var(--s2)',vals:roll(m=>m.gas)},{name:'Internet',type:'line',color:'var(--s3)',vals:roll(m=>m.net)}]});
+  xy(card(g,'Electricity since '+M[0].y,'kWh per bill, with the 12-month average'),{labels,titles,ticks,events:ev,fmt:x=>num(x),
+    series:[{name:'kWh per bill',type:'line',color:'var(--s1)',vals:M.map(m=>m.kwh??null)},{name:'12-month average',type:'line',dash:true,vals:avg('kwh')}]});
+  heatLong(g,'Electricity, month by year','kWh per bill',M,'kwh','kWh');
+  const wser=[{name:'House meter',type:'line',color:'var(--s1)',vals:M.map(m=>m.water??null)}];
+  if(M.some(m=>m.yard>0))wser.push({name:'Yard meter',type:'line',color:'var(--s2)',vals:M.map(m=>m.yard>0||M.some(x=>x.yard>0&&x.ym>m.ym)?(m.yard??null):null)});
+  wser.push({name:'12-month average, house',type:'line',dash:true,vals:avg('water')});
+  xy(card(g,'Water since '+M[0].y,WU+' per bill'),{labels,titles,ticks,fmt:x=>num(x),series:wser});
+  xy(card(g,'Gas since '+(M.find(m=>m.therms!=null)||M[0]).y,'Therms per bill, with the 12-month average. Therms track how cold each month was.'),{labels,titles,ticks,fmt:x=>num(x),
+    series:[{name:'Therms per bill',type:'line',color:'var(--s2)',vals:M.map(m=>m.therms??null)},{name:'12-month average',type:'line',dash:true,vals:avg('therms')}]});
+  heatLong(g,'Gas, month by year','Therms per bill',M,'therms','Therms');
+  const ks=card(g,'Heating seasons compared','November to February service (the December to March bills). Similar therms mean a similarly cold winter, so a jump in kWh is not the weather.',true);ks.legend.remove();ks.plot.remove();
+  const st=el('table'),sh=el('tr');['Winter','Therms','kWh','kWh vs winter before','Gas $','kWh per bill'].forEach(h=>sh.append(el('th',{text:h})));st.append(el('thead',{},sh));const sb=el('tbody'),seas=[];
+  for(const yv of ys){const w=M.filter(m=>(m.y===yv&&m.m>=10)||(m.y===yv+1&&m.m<=1));if(w.length===4&&w.every(m=>m.therms!=null&&m.kwh!=null))seas.push({lab:yv+'-'+String(yv+1).slice(2),th:sum(w,m=>m.therms),kwh:sum(w,m=>m.kwh),gas:sum(w,m=>m.gas)})}
+  seas.forEach((x,i)=>{const d=i?x.kwh-seas[i-1].kwh:null,tr=el('tr');[x.lab,num(x.th),num(x.kwh),d==null?'':(d>0?'+':'')+num(d),usd(x.gas),num(x.kwh/4)].forEach(c=>tr.append(el('td',{text:c})));sb.prepend(tr)});
+  st.append(sb);ks.c.append(seas.length?el('div',{class:'scroll',style:'max-height:none'},st):el('div',{class:'empty',text:'Needs four winter months with both therms and kWh.'}));
+  const ka=card(g,'Year by year','Calendar years of service. Years marked * are incomplete.',true);ka.legend.remove();ka.plot.remove();
+  const at=el('table'),ah=el('tr');['Year','Months','kWh','Water '+WU,'Therms','City bill','Gas','Internet','Total','Avg per month'].forEach(h=>ah.append(el('th',{text:h})));at.append(el('thead',{},ah));const ab=el('tbody');
+  for(const yv of ys.slice().reverse()){const b=by(yv),tr=el('tr');[yv+(part(yv)?'*':''),b.length,num(sum(b,m=>m.kwh)),num(sum(b,m=>m.water)),b.some(m=>m.therms!=null)?num(sum(b,m=>m.therms)):'',usd(sum(b,m=>m.city)),usd(sum(b,m=>m.gas)),usd(sum(b,m=>m.net)),usd(sum(b,m=>m.tot)),usd(sum(b,m=>m.tot)/b.length)].forEach(c=>tr.append(el('td',{text:String(c)})));ab.append(tr)}
+  at.append(ab);ka.c.append(el('div',{class:'scroll',style:'max-height:none'},at));
+  if(ev.length){const kn=card(g,'Notes','The numbered markers on the electricity chart point to these months.',true);kn.legend.remove();kn.plot.remove();const ul=el('ul',{class:'events'});for(const e of ev)ul.append(el('li',{},el('b',{text:String(e.n)}),el('span',{text:e.m.lab+': '+e.m.note})));kn.c.append(ul)}
+}
+function parseHist(rows,head){
+  const msg=$('impMsg'),ix=x=>head.indexOf(x),c={y:ix('year'),m:ix('month'),kwh:ix('electric'),water:ix('water'),yard:ix('yard water'),therms:ix('gas (th)'),cityD:ix('electric+water'),gasD:ix('gas'),netD:ix('internet'),note:ix('notes')},out=[];
+  const nv=x=>{x=(x||'').replace(/[$,\s]/g,'');if(x==='')return null;const v=Number(x);return isFinite(v)?v:null};
+  for(const r of rows.slice(1)){const y=parseInt(r[c.y],10),ms=(r[c.m]||'').trim(),mi=/^\d+$/.test(ms)?+ms-1:MON.findIndex(x=>x.toLowerCase()===ms.slice(0,3).toLowerCase());if(!y||mi<0||mi>11)continue;
+    const h={ym:y+'-'+String(mi+1).padStart(2,'0')};for(const k of HK)if(c[k]>=0){const v=nv(r[c[k]]);if(v!=null)h[k]=v}
+    if(c.note>=0&&(r[c.note]||'').trim())h.note=r[c.note].trim().slice(0,300);out.push(h)}
+  if(!out.length){msg.textContent='No rows with a readable Year and Month.';return}
+  const have=new Set(hist.map(h=>h.ym)),fresh=out.filter(h=>!have.has(h.ym)).length,bm=new Map(all.map(b=>[b.billDate.slice(0,7),b])),diff=out.filter(h=>{const b=bm.get(h.ym);return b&&((h.kwh!=null&&Math.abs(h.kwh-b.kwh)>.5)||(h.water!=null&&h.water!==b.wUse)||(h.cityD!=null&&Math.abs(h.cityD-b.amt)>.005))});
+  pendingHist=out;$('btnApply').disabled=false;
+  msg.textContent=out.length+' months of history read: '+fresh+' new, '+(out.length-fresh)+' already on file and will be updated.'+(diff.length?' These months disagree with the detailed city bill, which is the one the charts use: '+diff.map(h=>h.ym).join(', ')+'.':'')+' Select Import to save them.';
+}
+function histText(){
+  const head=['Year','Month','Electric','Water','Yard Water','Gas (TH)','Electric+Water','Gas','Internet','Total','Notes'],q=x=>{x=x==null?'':String(x);return/[",\n]/.test(x)?'"'+x.replace(/"/g,'""')+'"':x};
+  return[head.join(',')].concat(hist.map(h=>{const[y,m]=h.ym.split('-');return[y,MON[+m-1],h.kwh,h.water,h.yard,h.therms,h.cityD,h.gasD,h.netD,h.cityD==null?'':r2(h.cityD+(h.gasD||0)+(h.netD||0)),h.note].map(q).join(',')})).join('\n');
+}
+function wireHist(){
+  const hv=k=>{const x=$('h_'+k).value.replace(/[$,\s]/g,'');if(x==='')return null;const v=Number(x);return isFinite(v)?v:NaN};
+  $('h_ym').addEventListener('change',()=>{const h=hist.find(x=>x.ym===$('h_ym').value);for(const k of HK)$('h_'+k).value=h&&h[k]!=null?h[k]:'';$('h_note').value=h&&h.note||'';$('histMsg').textContent=h?'This month is on file. Saving updates it.':''});
+  $('histForm').addEventListener('submit',async ev=>{
+    ev.preventDefault();const msg=$('histMsg'),ym=$('h_ym').value;
+    if(!/^\d{4}-\d{2}$/.test(ym)){msg.textContent='Choose the bill month, then save again.';return}
+    const h={ym};for(const k of HK){const v=hv(k);if(Number.isNaN(v)){msg.textContent='One of the fields is not a number. Fix it, then save again.';return}if(v!=null)h[k]=v}
+    const nt=$('h_note').value.trim();h.note=nt;
+    try{await putHist([h]);msg.textContent='Saved '+MON[+ym.slice(5)-1]+' '+ym.slice(0,4)+'.';for(const k of HK)$('h_'+k).value='';$('h_note').value='';$('h_ym').value='';render()}catch(e){msg.textContent='Could not save: '+(e&&e.message||'the store refused the write')+'.'}
+  });
+  $('btnExportH').addEventListener('click',()=>saveFile('ames_utility_history.csv',histText(),$('histMsg')));
+}
+
 /* ---------- bills pane ---------- */
 const FORM=[['Bill',[['billDate','Bill date','d'],['dueDate','Due date','d'],['amount','Bill amount $','n'],['plan','Rate plan','plan'],['payDate','Prior payment date','d'],['pay','Prior payment $','n'],['notes','Notes','t']]],
  ['Electricity',[['eRead','Read date','d'],['eDays','Days','n'],['kwh','kWh used','n'],['meter','Meter number','s'],['eSvc','Service charge $','n'],['eFlat','Energy charge $ (flat rate)','n','std'],['onK','On-peak kWh','n','tou'],['onD','On-peak $','n','tou'],['offK','Off-peak kWh','n','tou'],['offD','Off-peak $','n','tou'],['supK','Super off-peak kWh','n','tou'],['supD','Super off-peak $','n','tou'],['eca','Energy cost adjustment $','n'],['ptp','Prime Time Power credit $','n'],['eTax','Local option tax $','n']]],
@@ -681,13 +810,14 @@ function wireBills(){
   $('impFile').addEventListener('change',async ev=>{const fl=ev.target.files[0];if(fl){$('impText').value=await fl.text();parseImport()}});
   $('btnParse').addEventListener('click',parseImport);
   $('btnApply').addEventListener('click',async()=>{
+    if(pendingHist){const l=pendingHist,m=$('impMsg');pendingHist=null;$('btnApply').disabled=true;m.textContent='Importing '+l.length+' months';try{await putHist(l);m.textContent='Imported '+l.length+' months of history.';$('impText').value='';$('impFile').value=''}catch(e){m.textContent='Could not import: '+(e&&e.message||'a write was refused')+'. Import the same rows again to finish.'}render();return}
     if(!pending)return;const list=pending,msg=$('impMsg');pending=null;$('btnApply').disabled=true;msg.textContent='Importing '+list.length+' bills';
     await putMany(list);msg.textContent='Imported '+list.length+' bills.'+savedNote();$('impText').value='';$('impFile').value='';render();
   });
   $('btnExport').addEventListener('click',()=>{
     const a=el('a',{href:URL.createObjectURL(new Blob([toText(',')],{type:'text/csv'})),download:'ames_utility_bills.csv'});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
   });
-  $('btnUpload').addEventListener('click',async()=>{$('btnUpload').disabled=true;queue({op:'put',rows:all.map(rowOf)});await flush();$('btnUpload').disabled=false});
+  $('btnUpload').addEventListener('click',async()=>{$('btnUpload').disabled=true;queue({op:'put',rows:all.map(rowOf)});if(hist.length)queue({op:'hput',rows:hist.map(hRow)});await flush();$('btnUpload').disabled=false});
   $('c_url').value=cfg.url;$('c_token').value=cfg.token;$('connBox').open=!cfg.url;
   $('connForm').addEventListener('submit',async ev=>{
     ev.preventDefault();const msg=$('connMsg'),url=$('c_url').value.trim(),token=$('c_token').value.trim();
@@ -710,9 +840,10 @@ function splitRows(text){
 }
 function toISO(s){s=String(s).trim();let m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);if(m)return m[3]+'-'+m[1].padStart(2,'0')+'-'+m[2].padStart(2,'0');m=s.match(/^(\d{4})-(\d{2})-(\d{2})/);return m?m[1]+'-'+m[2]+'-'+m[3]:null}
 function parseImport(){
-  const msg=$('impMsg'),rows=splitRows($('impText').value);pending=null;$('btnApply').disabled=true;
+  const msg=$('impMsg'),rows=splitRows($('impText').value);pending=null;pendingHist=null;$('btnApply').disabled=true;
   if(rows.length<2){msg.textContent='Paste the header row and at least one bill, or choose a file.';return}
   const head=rows[0].map(h=>h.trim().toLowerCase()),map=F.map(([k,h,t])=>[k,head.indexOf(h.toLowerCase()),t]);
+  if(map[0][1]<0&&head.includes('year')&&head.includes('month'))return parseHist(rows,head);
   if(map[0][1]<0){msg.textContent='No "Bill Date" column found in the first row. The header must match the spreadsheet layout.';return}
   const out=[];let skipped=0;
   for(const r of rows.slice(1)){
@@ -807,19 +938,20 @@ function drawBillTable(){
 }
 
 /* ---------- routing and render ---------- */
-const TABS={overview:vOverview,electric:vElectric,water:vWater,costs:vCosts,bills:null};
+const TABS={overview:vOverview,electric:vElectric,water:vWater,costs:vCosts,longterm:vLong,bills:null};
 function tab(){const h=location.hash.slice(1);return h in TABS?h:'overview'}
 function render(){
   const t=tab(),v=$('view');
   document.querySelectorAll('#tabs a').forEach(a=>a.getAttribute('href')==='#'+t?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
   drawChips();setStatus();
-  $('chips').style.display=t==='bills'?'none':'';
+  $('chips').style.display=t==='bills'||t==='longterm'?'none':'';
   $('billsPane').hidden=t!=='bills';v.textContent='';
   if(t==='bills'){drawBillTable();return}
+  if(t==='longterm'){vLong(v);return}
   if(!all.length){v.append(el('div',{class:'card empty',text:mode==='loading'?'Loading bills from your sheet.':'No bills on file yet. Open the Bills tab to connect your sheet, add a bill, or import a spreadsheet.'}));return}
   TABS[t](v,inRange());
 }
-wireBills();
+wireBills();wireHist();
 addEventListener('hashchange',()=>{render();scrollTo(0,0)});
 let rz=0,lastW=innerWidth;addEventListener('resize',()=>{if(innerWidth===lastW)return;lastW=innerWidth;clearTimeout(rz);rz=setTimeout(render,150)});
 initStore();

@@ -19,7 +19,7 @@ Use a personal Google account. A Workspace account may block "Anyone" web apps.
 1. Create a new Google Sheet. Leave sharing as Restricted.
 2. Extensions > Apps Script. Replace the editor contents with `apps-script/Code.gs`.
 3. Select the `setup` function and click Run. Approve the permission prompt.
-   This creates a `Bills` tab with the header row.
+   This creates the `Bills` and `History` tabs with their header rows.
 4. Open the execution log and copy the value after `TOKEN:`.
 5. Deploy > New deployment > type Web app.
    - Execute as: Me
@@ -44,6 +44,9 @@ so the URL stays the same.
 2. Load the existing bills, either way:
    - Bills > Import bills: choose `ames_utility_bills.tsv`, Check rows, Import.
    - Or paste the TSV into the `Bills` tab of the sheet (header in row 1) and reopen the app.
+3. Load the long-term table (Year, Month, Electric, Water, Yard Water, Gas (TH),
+   Electric+Water, Gas, Internet, Total) the same way: paste it into Bills > Import
+   bills, or straight into the `History` tab.
 
 ## Monthly use
 
@@ -54,6 +57,10 @@ so the URL stays the same.
 3. The form fills in and reports whether the line items add up to the bill amount.
    Save.
 
+4. Bills > Monthly history, gas and internet: pick the bill month and enter gas
+   therms, the gas bill and internet. The city figures for that month come from the
+   saved statement, so those fields can stay blank.
+
 Several statement files can be selected at once. A bill whose date is already on
 file is replaced, not duplicated.
 
@@ -62,6 +69,9 @@ file is replaced, not duplicated.
 - The sheet is the source of truth. Its columns are the same 41 columns as the
   original spreadsheet, so it stays readable and editable by hand. Derived columns
   (kWh/day, all-in $/kWh, sum of line items, check) are rewritten on every save.
+- The `History` tab holds one row per bill month, keyed on Year + Month. It feeds
+  the Long term tab. Where a month also has a detailed bill, the bill's kWh, water
+  and amount are used and the History values for those three are ignored.
 - The app keeps a copy of all bills on the device, so charts open instantly and
   work offline.
 - A change made offline is queued on the device and sent when the connection
@@ -90,5 +100,7 @@ push. Phones pick up the new copy on the second launch after the push.
 
 - Each bill is assigned to the month containing the midpoint of its electric read
   period (the Dec 17 bill is "Nov" service).
+- Long-term charts use usage per bill, not per day, because months before the
+  detailed bills have no read dates.
 - Water usage is labelled cubic feet. Change `WU` near the top of the script in
   `index.html` if the unit is different.
