@@ -1,5 +1,5 @@
 /* App shell cache. Bump VERSION whenever index.html changes so phones pick up the new copy. */
-const VERSION = 'utility-v3';
+const VERSION = 'utility-v4';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {

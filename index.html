@@ -97,6 +97,7 @@ th{font:500 12px var(--cond);color:var(--ink2);position:sticky;top:0;background:
 .heat th{position:static;text-align:center}
 .heat .h0{background:var(--h0);color:var(--ht-lo)}.heat .h1{background:var(--h1);color:var(--ht-lo)}.heat .h2{background:var(--h2);color:var(--ht-lo)}.heat .h3{background:var(--h3);color:#fff}.heat .h4{background:var(--h4);color:var(--ht-hi)}.heat .h5{background:var(--h5);color:var(--ht-hi)}.heat .h6{background:var(--h6);color:var(--ht-hi)}
 .heat.long{width:auto;min-width:100%}.heat.long td,.heat.long th{min-width:38px;font-size:11.5px;padding:5px 3px}.heat.long td:first-child,.heat.long th:first-child{position:sticky;left:0;background:var(--surface);min-width:44px;z-index:1}.heat.long td:last-child{font-weight:600}
+.segs{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.segs .tbtn{padding:4px 10px;font-size:13px}.segs .tbtn[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
 .heat .avg td{font-weight:600;border-top:1px solid var(--line)}
 .dv{display:grid;grid-template-columns:minmax(96px,auto) minmax(0,1fr) auto;gap:6px 8px;align-items:center;font-size:12.5px;margin-top:10px}
 .dv .trk{position:relative;height:14px}
@@ -656,19 +657,27 @@ const mergeHist=list=>list.map(h=>({...(hist.find(x=>x.ym===h.ym)||{}),...h}));
 function monthly(){
   const map=new Map();
   for(const h of hist)map.set(h.ym,{ym:h.ym,kwh:h.kwh,water:h.water,yard:h.yard,therms:h.therms,city:h.cityD,gas:h.gasD,net:h.netD,note:h.note});
-  for(const b of all){const k=b.billDate.slice(0,7),m=map.get(k)||{ym:k};if(b.kwh!=null)m.kwh=b.kwh;if(b.wUse!=null)m.water=b.wUse;m.city=b.amt;m.full=true;if(b.notes)m.note=m.note?m.note+'; '+b.notes:b.notes;map.set(k,m)}
+  for(const b of all){const k=b.billDate.slice(0,7),m=map.get(k)||{ym:k};if(b.kwh!=null)m.kwh=b.kwh;m.elec=b.eTot;if(b.wUse!=null)m.water=b.wUse;m.city=b.amt;m.full=true;if(b.notes)m.note=m.note?m.note+'; '+b.notes:b.notes;map.set(k,m)}
   return[...map.values()].sort((a,b)=>a.ym<b.ym?-1:1).map(m=>{const[y,mo]=m.ym.split('-').map(Number),s=y*12+mo-2;m.y=Math.floor(s/12);m.m=s%12;m.s=s;m.lab=MON[m.m]+' '+m.y;m.bill=MON[mo-1]+' '+y;m.tot=m.city==null?null:r2(m.city+(m.gas||0)+(m.net||0));return m});
 }
-function heatLong(parent,title,sub,M,key,unit){
-  const k=card(parent,title,sub,true);k.legend.remove();k.plot.remove();
-  const vals=M.map(m=>m[key]).filter(v=>v!=null);if(!vals.length){k.c.append(el('div',{class:'empty',text:'No readings yet.'}));return}
-  const lo=Math.min(...vals),hi=Math.max(...vals),ys=[...new Set(M.map(m=>m.y))].sort().reverse(),t=el('table',{class:'heat long'}),hr=el('tr',{},el('th',{text:''}));
-  MON.forEach(mm=>hr.append(el('th',{text:mm})));hr.append(el('th',{text:'Year'}));t.append(el('thead',{},hr));const tb=el('tbody');
-  for(const yv of ys){const tr=el('tr',{},el('td',{text:String(yv)}));let tot=0,n=0;
-    for(let mi=0;mi<12;mi++){const m=M.find(x=>x.y===yv&&x.m===mi),v=m?m[key]:null;if(v==null){tr.append(el('td',{text:''}));continue}tot+=v;n++;tr.append(el('td',{class:'h'+Math.min(6,Math.floor((v-lo)/((hi-lo)||1)*7)),text:num(v)}))}
-    tr.append(el('td',{text:n?num(tot)+(n<12?'*':''):''}));tb.append(tr)}
-  t.append(tb);k.c.append(el('div',{style:'margin-top:8px;overflow-x:auto'},t));
-  note(k,unit+' by month of service. Darker cells are higher. An asterisk marks a year with fewer than 12 months of readings.');
+function heatLong(parent,title,M,opts,uiKey){
+  const k=card(parent,title,'',true);k.legend.remove();k.plot.remove();
+  const subP=el('p',{class:'sub'}),bar=el('div',{class:'segs',role:'group','aria-label':'Measure shown'}),body=el('div'),foot=el('p',{class:'note'});
+  k.c.querySelector('.chead div').append(subP);k.c.append(bar,body,foot);
+  const draw=()=>{
+    const o=opts.find(x=>x.id===ui[uiKey])||opts[0];bar.textContent='';body.textContent='';subP.textContent=o.sub;
+    for(const x of opts)bar.append(el('button',{type:'button',class:'tbtn','aria-pressed':String(x===o),text:x.label,onclick:()=>{ui[uiKey]=x.id;saveUI();draw()}}));
+    const vals=M.map(m=>m[o.key]).filter(v=>v!=null);
+    if(!vals.length){body.append(el('div',{class:'empty',text:'No values yet.'}));foot.textContent='';return}
+    const lo=Math.min(...vals),hi=Math.max(...vals),ys=[...new Set(M.filter(m=>m[o.key]!=null).map(m=>m.y))].sort().reverse(),t=el('table',{class:'heat long'}),hr=el('tr',{},el('th',{text:''}));
+    MON.forEach(mm=>hr.append(el('th',{text:mm})));hr.append(el('th',{text:'Year'}));t.append(el('thead',{},hr));const tb=el('tbody');
+    for(const yv of ys){const tr=el('tr',{},el('td',{text:String(yv)}));let tot=0,n=0;
+      for(let mi=0;mi<12;mi++){const m=M.find(x=>x.y===yv&&x.m===mi),v=m?m[o.key]:null;if(v==null){tr.append(el('td',{text:''}));continue}tot+=v;n++;tr.append(el('td',{class:'h'+Math.min(6,Math.floor((v-lo)/((hi-lo)||1)*7)),title:o.money?usd(v,2):num(v,1),text:num(v)}))}
+      tr.append(el('td',{text:n?(o.money?usd(tot):num(tot))+(n<12?'*':''):''}));tb.append(tr)}
+    t.append(tb);body.append(el('div',{style:'margin-top:8px;overflow-x:auto'},t));
+    foot.textContent=o.note+' By month of service. Darker cells are higher. An asterisk marks a year with fewer than 12 months of values.';
+  };
+  draw();
 }
 function vLong(v){
   const M=monthly(),n=M.length;
@@ -691,14 +700,19 @@ function vLong(v){
     series:[{name:'City utilities',type:'line',color:'var(--s1)',vals:roll(m=>m.city)},{name:'Gas',type:'line',color:'var(--s2)',vals:roll(m=>m.gas)},{name:'Internet',type:'line',color:'var(--s3)',vals:roll(m=>m.net)}]});
   xy(card(g,'Electricity since '+M[0].y,'kWh per bill, with the 12-month average'),{labels,titles,ticks,events:ev,fmt:x=>num(x),
     series:[{name:'kWh per bill',type:'line',color:'var(--s1)',vals:M.map(m=>m.kwh??null)},{name:'12-month average',type:'line',dash:true,vals:avg('kwh')}]});
-  heatLong(g,'Electricity, month by year','kWh per bill',M,'kwh','kWh');
+  heatLong(g,'Electricity, month by year',M,[
+    {id:'kwh',label:'kWh',key:'kwh',sub:'kWh per bill',note:'Electricity used, in kWh.'},
+    {id:'elec',label:'Electric $',key:'elec',money:true,sub:'Electricity charges per bill, whole dollars',note:'Electricity dollars come from the itemised city bills, which start with Nov 2023 service. Earlier bills on file give only the combined city total, so use City bill $ for those years.'},
+    {id:'city',label:'City bill $',key:'city',money:true,sub:'Whole city bill per month, whole dollars: electricity, water, sewer and fees',note:'The full city bill, available for every month on file.'}],'heatE');
   const wser=[{name:'House meter',type:'line',color:'var(--s1)',vals:M.map(m=>m.water??null)}];
   if(M.some(m=>m.yard>0))wser.push({name:'Yard meter',type:'line',color:'var(--s2)',vals:M.map(m=>m.yard>0||M.some(x=>x.yard>0&&x.ym>m.ym)?(m.yard??null):null)});
   wser.push({name:'12-month average, house',type:'line',dash:true,vals:avg('water')});
   xy(card(g,'Water since '+M[0].y,WU+' per bill'),{labels,titles,ticks,fmt:x=>num(x),series:wser});
   xy(card(g,'Gas since '+(M.find(m=>m.therms!=null)||M[0]).y,'Therms per bill, with the 12-month average. Therms track how cold each month was.'),{labels,titles,ticks,fmt:x=>num(x),
     series:[{name:'Therms per bill',type:'line',color:'var(--s2)',vals:M.map(m=>m.therms??null)},{name:'12-month average',type:'line',dash:true,vals:avg('therms')}]});
-  heatLong(g,'Gas, month by year','Therms per bill',M,'therms','Therms');
+  heatLong(g,'Gas, month by year',M,[
+    {id:'therms',label:'Therms',key:'therms',sub:'Therms per bill',note:'Gas used, in therms.'},
+    {id:'gas',label:'Gas bill $',key:'gas',money:true,sub:'Gas bill per month, whole dollars',note:'The gas bill amount, which includes the fixed charge as well as usage.'}],'heatG');
   const fn=M.findIndex(m=>m.net!=null),nl=M.filter(m=>m.net>0),nlast=nl[nl.length-1];
   xy(card(g,'Internet since '+(fn<0?M[0].y:M[fn].y),'Dollars per month'+(nlast?'. Latest '+usd(nlast.net,2)+'; '+usd(sum(M,m=>m.net))+' paid since '+M[Math.max(0,fn)].lab+'.':'')),{labels,titles,ticks,fmt:x=>usd(x,2),tickFmt:x=>usd(x),
     series:[{name:'Internet bill',type:'line',color:'var(--s3)',vals:M.map(m=>m.net??null)},{name:'12-month average',type:'line',dash:true,vals:avg('net')}]});
