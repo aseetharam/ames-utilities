@@ -699,6 +699,9 @@ function vLong(v){
   xy(card(g,'Gas since '+(M.find(m=>m.therms!=null)||M[0]).y,'Therms per bill, with the 12-month average. Therms track how cold each month was.'),{labels,titles,ticks,fmt:x=>num(x),
     series:[{name:'Therms per bill',type:'line',color:'var(--s2)',vals:M.map(m=>m.therms??null)},{name:'12-month average',type:'line',dash:true,vals:avg('therms')}]});
   heatLong(g,'Gas, month by year','Therms per bill',M,'therms','Therms');
+  const fn=M.findIndex(m=>m.net!=null),nl=M.filter(m=>m.net>0),nlast=nl[nl.length-1];
+  xy(card(g,'Internet since '+(fn<0?M[0].y:M[fn].y),'Dollars per month'+(nlast?'. Latest '+usd(nlast.net,2)+'; '+usd(sum(M,m=>m.net))+' paid since '+M[Math.max(0,fn)].lab+'.':'')),{labels,titles,ticks,fmt:x=>usd(x,2),tickFmt:x=>usd(x),
+    series:[{name:'Internet bill',type:'line',color:'var(--s3)',vals:M.map(m=>m.net??null)},{name:'12-month average',type:'line',dash:true,vals:avg('net')}]});
   const ks=card(g,'Heating seasons compared','November to February service (the December to March bills). Similar therms mean a similarly cold winter, so a jump in kWh is not the weather.',true);ks.legend.remove();ks.plot.remove();
   const st=el('table'),sh=el('tr');['Winter','Therms','kWh','kWh vs winter before','Gas $','kWh per bill'].forEach(h=>sh.append(el('th',{text:h})));st.append(el('thead',{},sh));const sb=el('tbody'),seas=[];
   for(const yv of ys){const w=M.filter(m=>(m.y===yv&&m.m>=10)||(m.y===yv+1&&m.m<=1));if(w.length===4&&w.every(m=>m.therms!=null&&m.kwh!=null))seas.push({lab:yv+'-'+String(yv+1).slice(2),th:sum(w,m=>m.therms),kwh:sum(w,m=>m.kwh),gas:sum(w,m=>m.gas)})}
