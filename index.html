@@ -1,330 +1,829 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#0f172a">
-  <title>Home Utilities Analytics</title>
-  <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="icon" type="image/png" href="./icons/icon-192.png">
-  <link rel="apple-touch-icon" href="./icons/icon-192.png">
-  <link rel="stylesheet" href="./styles.css">
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.3/dist/chart.umd.min.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ames utility bills</title>
+<meta name="theme-color" content="#f3f5f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b0b0b" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Utilities">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap">
+<style>
+/* Plan: a meter-reading ledger. White chart cards on a cool grey plane, one blue accent, condensed labels, charts sized for a 360px phone first and paired in two columns on wide screens. */
+:root{color-scheme:light;--bg:#f3f5f7;--surface:#ffffff;--ink:#191919;--ink2:#666666;--grid:#e7e7e7;--axis:#c2c2c2;--line:rgba(11,11,11,.10);--accent:#257de0;--accent-ink:#1757ac;--wash:rgba(37,125,224,.10);--good:#006c10;--bad:#b42a2b;--s1:#257de0;--s2:#f47230;--s3:#00b894;--s4:#f2a600;--s5:#ee7fac;--up:#dc3c3d;--down:#257de0;--y1:#84b9f3;--y2:#338ced;--y3:#1b64be;--y4:#0e3d7e;--h0:#cce3fd;--h1:#9dc8f7;--h2:#6aabf1;--h3:#338ced;--h4:#2370cd;--h5:#1757ac;--h6:#0e3d7e;--ht-lo:#0b0b0b;--ht-hi:#ffffff;--body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;--cond:"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0b0b0b;--surface:#191919;--ink:#efefef;--ink2:#9c9c9c;--grid:#303030;--axis:#474747;--line:rgba(255,255,255,.10);--accent:#338ced;--accent-ink:#84b9f3;--wash:rgba(51,140,237,.16);--good:#53c556;--bad:#eb6263;--s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05;--s5:#e24d8b;--up:#eb6263;--down:#338ced;--y1:#1757ac;--y2:#338ced;--y3:#84b9f3;--y4:#cce3fd;--h0:#0e3d7e;--h1:#1757ac;--h2:#2370cd;--h3:#338ced;--h4:#6aabf1;--h5:#9dc8f7;--h6:#cce3fd;--ht-lo:#ffffff;--ht-hi:#0b0b0b}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0b0b0b;--surface:#191919;--ink:#efefef;--ink2:#9c9c9c;--grid:#303030;--axis:#474747;--line:rgba(255,255,255,.10);--accent:#338ced;--accent-ink:#84b9f3;--wash:rgba(51,140,237,.16);--good:#53c556;--bad:#eb6263;--s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05;--s5:#e24d8b;--up:#eb6263;--down:#338ced;--y1:#1757ac;--y2:#338ced;--y3:#84b9f3;--y4:#cce3fd;--h0:#0e3d7e;--h1:#1757ac;--h2:#2370cd;--h3:#338ced;--h4:#6aabf1;--h5:#9dc8f7;--h6:#cce3fd;--ht-lo:#ffffff;--ht-hi:#0b0b0b}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:400 15px/1.45 var(--body);-webkit-text-size-adjust:100%}
+h1,h2,h3,p{margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
 </head>
 <body>
-  <header class="app-header">
-    <div class="brand">
-      <img src="./icons/icon-192.png" alt="App icon">
-      <div>
-        <h1>Home Utilities Analytics</h1>
-        <span id="syncStatus" class="status-pill demo">Demo Data</span>
-      </div>
-    </div>
-    <div class="header-actions">
-      <button id="btnAddEntry" class="btn btn-primary">+ Log / Update Month</button>
-      <button id="btnSync" class="btn">Sync Sheet</button>
-      <button id="btnSettings" class="btn">Settings</button>
-      <button id="btnTheme" class="btn" title="Toggle Dark Mode">Theme</button>
-    </div>
-  </header>
 
-  <main class="container">
-    <section class="controls-bar">
-      <nav class="tabs" role="tablist">
-        <button class="tab-btn active" data-tab="overview">Overview &amp; Trends</button>
-        <button class="tab-btn" data-tab="heatmaps">Heatmaps</button>
-        <button class="tab-btn" data-tab="seasonal">Seasonal Profiles</button>
-        <button class="tab-btn" data-tab="rates">Rates &amp; Mix</button>
-        <button class="tab-btn" data-tab="ledger">Ledger</button>
-      </nav>
-      <div class="scope-controls">
-        <label for="scopeSelect">Timeframe:</label>
-        <select id="scopeSelect"></select>
-      </div>
-    </section>
-
-    <section class="kpi-grid" id="kpiGrid"></section>
-
-    <!-- TAB 1: OVERVIEW & TRENDS -->
-    <section id="tab-overview" class="panel active">
-      <div class="chart-grid">
-        <div class="chart-card full">
-          <div class="card-header">
-            <div>
-              <h2 class="card-title">Monthly Cost Composition &amp; 12-Month Rolling Average</h2>
-              <div class="card-subtitle">Stacked monthly costs for Electric+Water, Gas, and Internet with trailing 12-month average</div>
-            </div>
-          </div>
-          <div class="canvas-wrap tall"><canvas id="chartMonthlyStack"></canvas></div>
-        </div>
-
-        <div class="chart-card">
-          <div class="card-header">
-            <div>
-              <h2 class="card-title">Annual Spending by Category</h2>
-              <div class="card-subtitle">Full calendar years (12 months recorded)</div>
-            </div>
-            <select id="annualModeSelect">
-              <option value="stacked">Stacked Bar</option>
-              <option value="line">Multi-Line</option>
-            </select>
-          </div>
-          <div class="canvas-wrap"><canvas id="chartAnnualSpend"></canvas></div>
-        </div>
-
-        <div class="chart-card">
-          <div class="card-header">
-            <div>
-              <h2 class="card-title">Annual Physical Usage Trend</h2>
-              <div class="card-subtitle">Total metered consumption per full year</div>
-            </div>
-            <select id="usageMetricSelect">
-              <option value="electric">Electric (kWh)</option>
-              <option value="water">Water (Units)</option>
-              <option value="gasTh">Gas (Therms)</option>
-            </select>
-          </div>
-          <div class="canvas-wrap"><canvas id="chartAnnualUsage"></canvas></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- TAB 2: HEATMAPS -->
-    <section id="tab-heatmaps" class="panel">
-      <div class="chart-grid">
-        <div class="chart-card full">
-          <div class="card-header">
-            <div>
-              <h2 class="card-title">Month-by-Year Intensity Matrix</h2>
-              <div class="card-subtitle">Click any cell to open that month in the editor</div>
-            </div>
-            <select id="heatmapMetricSelect">
-              <option value="all">Show All 3 Primary Heatmaps</option>
-              <option value="electric">Electric Usage (kWh)</option>
-              <option value="gasTh">Gas Usage (Therms)</option>
-              <option value="totalUtilities">Total Monthly Utilities ($)</option>
-              <option value="water">Water Usage (Units)</option>
-            </select>
-          </div>
-          <div id="heatmapContainer"></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- TAB 3: SEASONAL PROFILES -->
-    <section id="tab-seasonal" class="panel">
-      <div class="chart-card full" style="margin-bottom: 1rem;">
-        <div class="card-header" style="margin-bottom: 0;">
-          <div>
-            <h2 class="card-title">Seasonal Fingerprint Comparison</h2>
-            <div class="card-subtitle">Selected year actuals vs. historical median, interquartile range (25th to 75th), and 10th to 90th percentile band</div>
-          </div>
-          <div class="scope-controls">
-            <label for="seasonalYearSelect">Compare Year:</label>
-            <select id="seasonalYearSelect"></select>
-          </div>
-        </div>
-      </div>
-      <div class="chart-grid">
-        <div class="chart-card">
-          <div class="card-header"><h3 class="card-title">Electric Usage (kWh)</h3></div>
-          <div class="canvas-wrap"><canvas id="chartSeasonElec"></canvas></div>
-        </div>
-        <div class="chart-card">
-          <div class="card-header"><h3 class="card-title">Water Usage (Units)</h3></div>
-          <div class="canvas-wrap"><canvas id="chartSeasonWater"></canvas></div>
-        </div>
-        <div class="chart-card">
-          <div class="card-header"><h3 class="card-title">Gas Usage (Therms)</h3></div>
-          <div class="canvas-wrap"><canvas id="chartSeasonGas"></canvas></div>
-        </div>
-        <div class="chart-card">
-          <div class="card-header"><h3 class="card-title">Total Utility Bill ($)</h3></div>
-          <div class="canvas-wrap"><canvas id="chartSeasonTotal"></canvas></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- TAB 4: RATES & MIX -->
-    <section id="tab-rates" class="panel">
-      <div class="chart-grid">
-        <div class="chart-card">
-          <div class="card-header">
-            <div>
-              <h2 class="card-title">Gas Volume vs. Winter Effective Rate ($/TH)</h2>
-              <div class="card-subtitle">Annual therms vs. average rate in heating months (&ge;50 TH)</div>
-            </div>
-          </div>
-          <div class="canvas-wrap"><canvas id="chartGasRate"></canvas></div>
-        </div>
-
-        <div class="chart-card">
-          <div class="card-header">
-            <div>
-              <h2 class="card-title">Internet Bill Regime Shifts</h2>
-              <div class="card-subtitle">Monthly step-changes in internet charges</div>
-            </div>
-          </div>
-          <div class="canvas-wrap"><canvas id="chartInternetStep"></canvas></div>
-        </div>
-
-        <div class="chart-card">
-          <div class="card-header">
-            <div>
-              <h2 class="card-title">Cost Share Breakdown</h2>
-              <div class="card-subtitle">Category share for selected timeframe</div>
-            </div>
-          </div>
-          <div class="canvas-wrap"><canvas id="chartCostShare"></canvas></div>
-        </div>
-
-        <div class="chart-card">
-          <div class="card-header">
-            <div>
-              <h2 class="card-title">Monthly Bill Distribution</h2>
-              <div class="card-subtitle">Average monthly bill by calendar month (selected timeframe)</div>
-            </div>
-          </div>
-          <div class="canvas-wrap"><canvas id="chartMonthAvg"></canvas></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- TAB 5: LEDGER -->
-    <section id="tab-ledger" class="panel">
-      <div class="chart-card full">
-        <div class="card-header">
-          <div>
-            <h2 class="card-title">Monthly Utility Ledger</h2>
-            <div class="card-subtitle">Filtered by current timeframe selection</div>
-          </div>
-          <div class="header-actions">
-            <button id="btnExportCsv" class="btn">Export CSV</button>
-          </div>
-        </div>
-        <div class="ledger-wrap">
-          <table class="ledger-list">
-            <thead>
-              <tr>
-                <th>Year</th>
-                <th>Month</th>
-                <th>Electric</th>
-                <th>Water</th>
-                <th>Yard Water</th>
-                <th>Gas (TH)</th>
-                <th>Elec+Water</th>
-                <th>Gas ($)</th>
-                <th>Internet</th>
-                <th>Total</th>
-                <th>Action</th>
-              </tr>
-            </thead>
-            <tbody id="ledgerBody"></tbody>
-          </table>
-        </div>
-      </div>
-    </section>
-  </main>
-
-  <!-- MODAL: LOG / UPDATE MONTH -->
-  <div id="entryModal" class="modal-backdrop">
-    <div class="modal">
-      <div class="modal-header">
-        <h2>Log or Update Monthly Utilities</h2>
-        <button class="btn" data-close="entryModal">Close</button>
-      </div>
-      <form id="entryForm">
-        <div class="form-grid">
-          <div class="field">
-            <label for="inYear">Year</label>
-            <input type="number" id="inYear" min="2000" max="2100" required>
-          </div>
-          <div class="field">
-            <label for="inMonth">Month</label>
-            <select id="inMonth" required>
-              <option>Jan</option><option>Feb</option><option>Mar</option><option>Apr</option>
-              <option>May</option><option>Jun</option><option>Jul</option><option>Aug</option>
-              <option>Sep</option><option>Oct</option><option>Nov</option><option>Dec</option>
-            </select>
-          </div>
-          <div class="field">
-            <label for="inElectric">Electric (kWh)</label>
-            <input type="number" step="0.1" id="inElectric" placeholder="e.g. 850">
-          </div>
-          <div class="field">
-            <label for="inWater">Water (Units)</label>
-            <input type="number" step="0.1" id="inWater" placeholder="e.g. 520">
-          </div>
-          <div class="field">
-            <label for="inYardWater">Yard Water</label>
-            <input type="number" step="0.1" id="inYardWater" value="0">
-          </div>
-          <div class="field">
-            <label for="inGasTh">Gas (Therms)</label>
-            <input type="number" step="0.1" id="inGasTh" placeholder="e.g. 65">
-          </div>
-          <div class="field">
-            <label for="inElecWaterCost">Electric + Water ($)</label>
-            <input type="number" step="0.01" id="inElecWaterCost" placeholder="0.00">
-          </div>
-          <div class="field">
-            <label for="inGasCost">Gas ($)</label>
-            <input type="number" step="0.01" id="inGasCost" placeholder="0.00">
-          </div>
-          <div class="field full">
-            <label for="inInternetCost">Internet ($)</label>
-            <input type="number" step="0.01" id="inInternetCost" placeholder="70.00">
-          </div>
-        </div>
-        <div class="total-preview">
-          <span>Calculated Total Utilities</span>
-          <span id="calcTotalPreview">$0.00</span>
-        </div>
-        <div class="modal-footer">
-          <button type="button" class="btn" data-close="entryModal">Cancel</button>
-          <button type="submit" id="btnSaveEntry" class="btn btn-primary">Save to Google Sheet</button>
-        </div>
-      </form>
-    </div>
+<style>
+.top{position:sticky;top:0;padding-top:env(safe-area-inset-top);z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.wrap{max-width:1120px;margin:0 auto;padding:0 16px}
+.brand{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:12px 0 6px}
+.brand h1{font:600 19px/1.2 var(--cond);letter-spacing:.01em}
+.brand span{font-size:12px;color:var(--ink2);text-align:right}
+.tabs,.chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:4px 0}
+.tabs::-webkit-scrollbar,.chips::-webkit-scrollbar{display:none}
+.tabs a{flex:none;padding:7px 9px;border-radius:8px;text-decoration:none;color:var(--ink2);font:500 14px var(--cond);letter-spacing:.02em}
+.tabs a[aria-current="page"]{background:var(--surface);color:var(--ink);box-shadow:0 0 0 1px var(--line)}
+.chips{padding:6px 0 10px;align-items:center}
+.chips button{flex:none;border:1px solid var(--line);background:transparent;border-radius:999px;padding:5px 11px;font-size:13px;color:var(--ink2);cursor:pointer}
+.chips button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.chips .sep{flex:none;width:1px;height:20px;background:var(--line);margin:0 4px}
+</style>
+<header class="top">
+  <div class="wrap">
+    <div class="brand"><h1>Ames utility bills</h1><span id="status">Loading bills</span></div>
+    <nav class="tabs" id="tabs" aria-label="Sections">
+      <a href="#overview">Overview</a><a href="#electric">Electricity</a><a href="#water">Water</a><a href="#costs">Costs</a><a href="#bills">Bills</a>
+    </nav>
+    <div class="chips" id="chips" role="group" aria-label="Date range and usage basis"></div>
   </div>
+</header>
 
-  <!-- MODAL: SETTINGS & TSV IMPORT -->
-  <div id="settingsModal" class="modal-backdrop">
-    <div class="modal">
-      <div class="modal-header">
-        <h2>Spreadsheet Sync Settings</h2>
-        <button class="btn" data-close="settingsModal">Close</button>
-      </div>
-      <form id="settingsForm">
-        <div class="form-grid">
-          <div class="field full">
-            <label for="cfgUrl">Google Apps Script Web App URL (/exec)</label>
-            <input type="text" id="cfgUrl" placeholder="https://script.google.com/macros/s/.../exec">
-          </div>
-          <div class="field full">
-            <label for="cfgToken">Secret API Token (stored only in this browser)</label>
-            <input type="password" id="cfgToken" placeholder="Enter your Script Property API_TOKEN">
-          </div>
-        </div>
-        <div class="modal-footer">
-          <button type="button" id="btnClearConfig" class="btn">Clear Credentials</button>
-          <button type="submit" class="btn btn-primary">Save &amp; Sync</button>
-        </div>
-      </form>
+<style>
+main{padding:14px 0 calc(48px + env(safe-area-inset-bottom))}
+.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+@media (min-width:860px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.wide{grid-column:1/-1}}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+@media (min-width:860px){.tiles{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-width:0}
+.tile .k{font:500 12px var(--cond);letter-spacing:.03em;color:var(--ink2);text-transform:uppercase}
+.tile .v{font-size:24px;font-weight:600;line-height:1.2;margin-top:2px}
+.tile .v small{font-size:13px;font-weight:400;color:var(--ink2)}
+.tile .d{font-size:12px;color:var(--ink2);margin-top:2px}
+.tile .d b{font-weight:600}.d .good{color:var(--good)}.d .bad{color:var(--bad)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 12px 10px;min-width:0;position:relative}
+.chead{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.card h3{font:600 15px/1.25 var(--cond);letter-spacing:.01em;text-wrap:balance}
+.sub{font-size:12.5px;color:var(--ink2);margin-top:2px}
+.tbtn{flex:none;border:1px solid var(--line);background:transparent;border-radius:6px;padding:2px 8px;font-size:12px;color:var(--ink2);cursor:pointer}
+.tbtn[aria-pressed="true"]{background:var(--wash);color:var(--ink)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--ink2);margin:8px 0 2px}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+.legend i{width:10px;height:10px;border-radius:2px;display:inline-block}
+.legend i.ln{height:2px;width:14px;border-radius:1px}
+.legend i.dash{height:0;width:14px;border-top:2px dashed var(--ink2);background:none!important}
+.plot{position:relative;margin-top:4px}
+.plot svg{display:block;width:100%;touch-action:pan-y;font-family:var(--body)}
+.plot svg text{font-size:11px;fill:var(--ink2);font-variant-numeric:tabular-nums}
+.tip{position:absolute;top:0;pointer-events:none;background:var(--surface);border:1px solid var(--line);box-shadow:0 4px 14px rgba(0,0,0,.14);border-radius:8px;padding:7px 9px;font-size:12px;min-width:132px;max-width:210px;z-index:2}
+.tip .t{color:var(--ink2);margin-bottom:3px}
+.tip .r{display:flex;align-items:center;gap:6px;justify-content:space-between}
+.tip .r span{display:inline-flex;align-items:center;gap:5px;color:var(--ink2)}
+.tip .r i{width:10px;height:2px;border-radius:1px;display:inline-block}
+.tip .r b{font-weight:600;font-variant-numeric:tabular-nums}
+.tip .tot{border-top:1px solid var(--line);margin-top:3px;padding-top:3px}
+.scroll{overflow:auto;max-height:280px;margin-top:8px;border-top:1px solid var(--line)}
+table{border-collapse:collapse;width:100%;font-size:12.5px;font-variant-numeric:tabular-nums}
+th,td{padding:5px 8px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left}
+th{font:500 12px var(--cond);color:var(--ink2);position:sticky;top:0;background:var(--surface)}
+.note{font-size:12px;color:var(--ink2);margin-top:8px}
+.heat td{text-align:center;border:2px solid var(--surface);padding:6px 4px;border-radius:6px}
+.heat td:first-child{text-align:left;color:var(--ink2)}
+.heat th{position:static;text-align:center}
+.heat .h0{background:var(--h0);color:var(--ht-lo)}.heat .h1{background:var(--h1);color:var(--ht-lo)}.heat .h2{background:var(--h2);color:var(--ht-lo)}.heat .h3{background:var(--h3);color:#fff}.heat .h4{background:var(--h4);color:var(--ht-hi)}.heat .h5{background:var(--h5);color:var(--ht-hi)}.heat .h6{background:var(--h6);color:var(--ht-hi)}
+.heat .avg td{font-weight:600;border-top:1px solid var(--line)}
+.dv{display:grid;grid-template-columns:minmax(96px,auto) minmax(0,1fr) auto;gap:6px 8px;align-items:center;font-size:12.5px;margin-top:10px}
+.dv .trk{position:relative;height:14px}
+.dv .trk::before{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;width:1px;background:var(--axis)}
+.dv .trk i{position:absolute;top:1px;height:12px;border-radius:3px}
+.dv b{font-weight:600;font-variant-numeric:tabular-nums;text-align:right}
+.dv .sum{border-top:1px solid var(--line);padding-top:6px;font-weight:600}
+.seg{display:flex;gap:2px;height:28px;margin-top:10px}
+.seg div{border-radius:4px;color:#fff;font-size:12px;font-weight:600;display:flex;align-items:center;padding-left:6px;min-width:0;overflow:visible;white-space:nowrap}
+.seg.thin{height:10px;margin-top:4px}.seg.thin div{border-radius:5px}
+.rowlab{display:flex;justify-content:space-between;font-size:12.5px;margin-top:10px}
+.rowlab span{color:var(--ink2)}
+.events{font-size:12.5px;color:var(--ink2);margin:8px 0 0;padding:0;list-style:none}
+.events li{display:flex;gap:8px;padding:3px 0}
+.events b{flex:none;width:18px;height:18px;border-radius:9px;border:1px solid var(--axis);font-size:11px;display:inline-flex;align-items:center;justify-content:center;color:var(--ink)}
+.empty{padding:28px 12px;text-align:center;color:var(--ink2)}
+</style>
+<main class="wrap">
+  <div id="view"></div>
 
-      <hr style="border: none; border-top: 1px solid var(--border); margin: 1.25rem 0;">
-
-      <div class="field full">
-        <label for="tsvPaste">Local TSV Preview / Import (stays in browser only)</label>
-        <textarea id="tsvPaste" rows="4" placeholder="Optional: paste tab-separated spreadsheet rows here to preview charts offline before connecting Apps Script"></textarea>
-      </div>
-      <div class="modal-footer">
-        <button type="button" id="btnImportTsv" class="btn">Load Pasted TSV Locally</button>
-      </div>
+<style>
+#billsPane[hidden]{display:none}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 12px;font-size:14px;cursor:pointer}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:500}
+.btn.warn{color:var(--bad)}
+.btn:disabled{opacity:.5;cursor:default}
+fieldset{border:0;padding:0;margin:14px 0 0;min-width:0}
+legend{font:600 13px var(--cond);letter-spacing:.04em;text-transform:uppercase;color:var(--ink2);padding:0;margin-bottom:6px}
+.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+@media (min-width:860px){.fields{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.fields label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--ink2);min-width:0}
+.fields input,.fields select,textarea{width:100%;min-width:0;border:1px solid var(--axis);background:var(--surface);border-radius:7px;padding:8px 9px;font-size:16px}
+.fields .span2{grid-column:1/-1}
+textarea{min-height:110px;font:13px/1.4 ui-monospace,Menlo,Consolas,monospace}
+.check{margin-top:12px;font-size:13px;padding:8px 10px;border-radius:8px;background:var(--wash)}
+.check.bad{background:transparent;border:1px solid var(--bad);color:var(--bad)}
+.msg{font-size:13px;color:var(--ink2);margin-top:8px;min-height:1.2em}
+details.card>summary{cursor:pointer;font:600 15px var(--cond);list-style-position:inside}
+#billTable tr{cursor:pointer}
+#billTable tbody tr:hover{background:var(--wash)}
+</style>
+  <section id="billsPane" hidden>
+    <div class="actions">
+      <button class="btn pri" id="btnNew" type="button">Add a bill</button>
+      <button class="btn" id="btnExport" type="button">Download CSV</button>
+      <button class="btn" id="btnCopy" type="button">Copy as TSV</button>
+      <button class="btn" id="btnUpload" type="button" hidden>Send the bills on this device to the sheet</button>
     </div>
-  </div>
+    <div class="msg" id="storeMsg"></div>
+    <div class="grid">
+      <details class="card wide" id="siteBox" open>
+        <summary>Add a bill from the city website</summary>
+        <p class="note">On the utility site, open Billing History, open a Billing Statement, and save the page as text (or select all and copy). Only the bill figures are read; the account number, names and links in the file are ignored and never stored.</p>
+        <div class="fields" style="margin-top:10px">
+          <label class="span2">Choose one or more saved statements (.txt)<input type="file" id="siteFile" accept=".txt,text/plain" multiple></label>
+          <label class="span2">Or paste the statement text here<textarea id="siteText" spellcheck="false"></textarea></label>
+        </div>
+        <div class="actions" style="margin:10px 0 0">
+          <button class="btn pri" type="button" id="btnSite">Read statement</button>
+          <button class="btn" type="button" id="btnSiteAll" hidden>Save all</button>
+        </div>
+        <div class="msg" id="siteMsg" role="status"></div>
+      </details>
+      <details class="card wide" id="formBox">
+        <summary id="formTitle">Add a bill</summary>
+        <form id="billForm" novalidate>
+          <p class="note">Type the numbers as printed on the bill. Credits and negative adjustments take a minus sign. Totals, season and per-day figures are worked out for you.</p>
+          <div style="margin-top:10px"><button class="btn" id="btnPrefill" type="button">Copy fixed charges from the latest bill</button></div>
+          <div id="formFields"></div>
+          <div class="check" id="formCheck">Enter the line items and the bill amount to check they agree.</div>
+          <div class="actions" style="margin:12px 0 0">
+            <button class="btn pri" type="submit" id="btnSave">Save bill</button>
+            <button class="btn" type="button" id="btnClear">Clear form</button>
+            <button class="btn warn" type="button" id="btnDelete" hidden>Delete this bill</button>
+          </div>
+          <div class="msg" id="formMsg" role="status"></div>
+        </form>
+      </details>
+      <details class="card wide" id="importBox">
+        <summary>Import bills from a file or pasted table</summary>
+        <p class="note">Accepts the TSV or CSV layout of the original spreadsheet (first row is the header). Bills are matched on bill date, so importing the same file twice does not duplicate anything.</p>
+        <div class="fields" style="margin-top:10px">
+          <label class="span2">Choose a .tsv or .csv file<input type="file" id="impFile" accept=".tsv,.csv,.txt,text/csv,text/tab-separated-values"></label>
+          <label class="span2">Or paste rows here<textarea id="impText" spellcheck="false"></textarea></label>
+        </div>
+        <div class="actions" style="margin:10px 0 0">
+          <button class="btn" type="button" id="btnParse">Check rows</button>
+          <button class="btn pri" type="button" id="btnApply" disabled>Import</button>
+        </div>
+        <div class="msg" id="impMsg" role="status"></div>
+      </details>
+      <details class="card wide" id="connBox">
+        <summary>Connection</summary>
+        <p class="note">Paste the web app URL and token from your Apps Script deployment. They are kept in this browser only and are not part of the site.</p>
+        <form id="connForm" novalidate>
+          <div class="fields" style="margin-top:10px">
+            <label class="span2">Web app URL (ends in /exec)<input id="c_url" type="url" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+            <label class="span2">Token<input id="c_token" type="password" autocomplete="off"></label>
+          </div>
+          <div class="actions" style="margin:10px 0 0"><button class="btn pri" type="submit">Save and test connection</button></div>
+          <div class="msg" id="connMsg" role="status"></div>
+        </form>
+      </details>
+      <section class="card wide">
+        <h3>All bills</h3>
+        <p class="sub">Newest first. Select a row to edit it.</p>
+        <div class="scroll" style="max-height:460px"><table id="billTable"></table></div>
+      </section>
+    </div>
+  </section>
+</main>
 
-  <div id="toast" class="toast"></div>
-  <script src="./app.js"></script>
+<script>
+"use strict";
+/* ---------- helpers ---------- */
+const $=id=>document.getElementById(id);
+const el=(t,a={},...kids)=>{const e=document.createElement(t);for(const k in a){const v=a[k];if(v==null||v===false)continue;if(k==='class')e.className=v;else if(k==='text')e.textContent=v;else if(k.startsWith('on'))e.addEventListener(k.slice(2),v);else e.setAttribute(k,v)}for(const c of kids)if(c!=null)e.append(c);return e};
+const sv=(t,a={},text)=>{const e=document.createElementNS('http://www.w3.org/2000/svg',t);for(const k in a)e.setAttribute(k,a[k]);if(text!=null)e.textContent=text;return e};
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const WU='cu ft';
+const r2=v=>Math.round(v*100)/100;
+const sum=(a,f)=>a.reduce((s,x)=>s+(f(x)||0),0);
+const pd=s=>{const[y,m,d]=String(s).split('-').map(Number);return new Date(y,m-1,d)};
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const fdate=s=>{if(!s)return'';const d=pd(s);return MON[d.getMonth()]+' '+d.getDate()+', '+d.getFullYear()};
+const usd=(v,dp=0)=>v==null?'':(v<0?'-':'')+'$'+Math.abs(v).toLocaleString('en-US',{minimumFractionDigits:dp,maximumFractionDigits:dp});
+const num=(v,dp=0)=>v==null?'':v.toLocaleString('en-US',{minimumFractionDigits:dp,maximumFractionDigits:dp});
+const cents=v=>v==null?'':num(v,2)+'¢';
+
+/* ---------- fields: key, spreadsheet header, type ---------- */
+const F=[['billDate','Bill Date','d'],['dueDate','Due Date','d'],['plan','Rate Plan','s'],['season','Season','s'],['eRead','Electric Read Date','d'],['eDays','Electric Days','n'],['meter','Electric Meter','s'],['kwh','Electric kWh','n'],['onK','On-Peak kWh','n'],['offK','Off-Peak kWh','n'],['supK','Super Off-Peak kWh','n'],['eSvc','Elec Service Charge $','n'],['eFlat','Elec Energy (Flat Rate) $','n'],['onD','On-Peak $','n'],['offD','Off-Peak $','n'],['supD','Super Off-Peak $','n'],['eca','Energy Cost Adj $','n'],['ptp','Prime Time Power Credit $','n'],['eTax','Elec Local Option Tax $','n'],['eTotal','Electric Total $','n'],['wRead','Water Read Date','d'],['wDays','Water Days','n'],['wUse','Water Usage (units)','n'],['wSvc','Water Service Charge $','n'],['wUseD','Water Usage $','n'],['wTax','Water Excise Tax $','n'],['wTotal','Water Total $','n'],['sSvc','Sewer Service Charge $','n'],['sUseD','Sewer Usage $','n'],['sTotal','Sewer Total $','n'],['storm','Storm Water $','n'],['recyc','Recycling $','n'],['amount','Bill Amount $','n'],['payDate','Prior Payment Date','d'],['pay','Prior Payment $','n'],['group','Electric Rate Group','s'],['notes','Notes','s']];
+const EXPORT_ORDER=['Bill Date','Due Date','Rate Plan','Season','Electric Read Date','Electric Days','Electric Meter','Electric kWh','Avg kWh/Day','On-Peak kWh','Off-Peak kWh','Super Off-Peak kWh','Elec Service Charge $','Elec Energy (Flat Rate) $','On-Peak $','Off-Peak $','Super Off-Peak $','Energy Cost Adj $','Prime Time Power Credit $','Elec Local Option Tax $','Electric Total $','Electric $/kWh (all-in)','Water Read Date','Water Days','Water Usage (units)','Water Service Charge $','Water Usage $','Water Excise Tax $','Water Total $','Sewer Service Charge $','Sewer Usage $','Sewer Total $','Storm Water $','Recycling $','Bill Amount $','Sum of Line Items $','Check','Prior Payment Date','Prior Payment $','Electric Rate Group','Notes'];
+
+function enrich(b){
+  const n=k=>typeof b[k]==='number'?b[k]:0, r={...b};
+  r.energy=n('eFlat')+n('onD')+n('offD')+n('supD');
+  r.eTot=typeof b.eTotal==='number'?b.eTotal:r2(n('eSvc')+r.energy+n('eca')+n('ptp')+n('eTax'));
+  r.wTot=typeof b.wTotal==='number'?b.wTotal:r2(n('wSvc')+n('wUseD')+n('wTax'));
+  r.sTot=typeof b.sTotal==='number'?b.sTotal:r2(n('sSvc')+n('sUseD'));
+  r.stormV=n('storm');r.recV=n('recyc');
+  r.sum=r2(r.eTot+r.wTot+r.sTot+r.stormV+r.recV);
+  r.amt=typeof b.amount==='number'?b.amount:r.sum;
+  const days=b.eDays||30, read=pd(b.eRead||b.billDate), mid=new Date(read.getTime()-days/2*864e5);
+  r.days=days;r.y=mid.getFullYear();r.m=mid.getMonth();r.ym=r.y*12+r.m;r.lab=MON[r.m]+' '+r.y;
+  r.wd=b.wDays||days;
+  r.allin=b.kwh?r.eTot/b.kwh*100:null;
+  r.eRate=b.kwh&&r.energy?r.energy/b.kwh*100:null;
+  r.ecaRate=b.kwh&&typeof b.eca==='number'?b.eca/b.kwh*100:null;
+  r.fixed=n('eSvc')+n('wSvc')+n('sSvc')+r.stormV+r.recV;
+  r.taxadj=n('eca')+n('ptp')+n('eTax')+n('wTax');
+  r.usage=r.energy+n('wUseD')+n('sUseD');
+  r.wRate=b.wUse?r.wTot/b.wUse*100:null;r.sRate=b.wUse?r.sTot/b.wUse*100:null;
+  r.seas=b.season||((r.m>=5&&r.m<=8)?'Summer':'Winter');
+  r.tou=typeof b.onK==='number';
+  return r;
+}
+
+/* ---------- state and storage ---------- */
+const LS='ames-utility-bills-v1', LSUI='ames-utility-ui-v1', LSCFG='ames-utility-conn-v1', LSQ='ames-utility-outbox-v1';
+let raw=[], all=[], mode='local', ui={range:'all',basis:'day'}, cfg={url:'',token:''}, outbox=[], syncing=false, sheetEmpty=false, lastErr='';
+const lsGet=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}};
+const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+Object.assign(ui,lsGet(LSUI,{}));Object.assign(cfg,lsGet(LSCFG,{}));outbox=lsGet(LSQ,[]);
+function saveUI(){lsSet(LSUI,ui)}
+function setBills(list){raw=list.filter(b=>b&&b.billDate).sort((a,b)=>a.billDate<b.billDate?-1:1);all=raw.map(enrich);lsSet(LS,raw)}
+function setStatus(){
+  const n=all.length, last=n?all[n-1]:null;
+  const where={synced:'synced with your sheet',local:'on this device only',loading:'syncing',offline:'offline copy'}[mode]+(outbox.length?', '+outbox.length+' waiting to sync':'');
+  $('status').textContent=(n?n+' bills, latest '+fdate(last.billDate)+' · ':'')+where;
+  $('storeMsg').textContent=mode==='synced'?'Connected. Every change is written to your Google Sheet.':mode==='local'?'Not connected to a sheet yet. Bills stay in this browser until you fill in Connection below.':mode==='offline'?'Could not reach the sheet'+(lastErr?' ('+lastErr+')':'')+'. Showing the copy on this device; changes are queued and sent when the connection returns.':'Syncing with your sheet.';
+  $('btnUpload').hidden=!(sheetEmpty&&raw.length&&mode==='synced');
+}
+/* one row of the sheet, keyed by its header */
+function rowOf(e){
+  const key=Object.fromEntries(F.map(([k,h])=>[h,k])),o={};
+  for(const h of EXPORT_ORDER){let v;
+    if(h==='Avg kWh/Day')v=e.kwh!=null?+(e.kwh/e.days).toFixed(1):'';else if(h==='Electric $/kWh (all-in)')v=e.allin!=null?+(e.allin/100).toFixed(4):'';else if(h==='Sum of Line Items $')v=e.sum;else if(h==='Check')v=Math.abs(e.sum-e.amt)<.005?'OK':'DIFF';
+    else if(h==='Electric Total $')v=e.eTot;else if(h==='Water Total $')v=e.wTot;else if(h==='Sewer Total $')v=e.sTot;else if(h==='Season')v=e.seas;else v=e[key[h]];
+    o[h]=v==null?'':v}
+  return o;
+}
+function fromRow(o){
+  const b={};
+  for(const[k,h,t]of F){let v=o[h];if(v==null||v==='')continue;
+    if(t==='n'){v=typeof v==='number'?v:Number(String(v).replace(/[$,]/g,''));if(isFinite(v))b[k]=v}else if(t==='d'){const d=toISO(v);if(d)b[k]=d}else b[k]=String(v)}
+  return b;
+}
+async function api(body){
+  const r=await fetch(cfg.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({token:cfg.token,...body}),redirect:'follow'});
+  if(!r.ok)throw new Error('HTTP '+r.status);
+  const j=await r.json();if(!j.ok)throw new Error(j.error||'the script refused the request');return j;
+}
+async function pull(){
+  const j=await api({action:'list'}),rows=(j.rows||[]).map(fromRow).filter(b=>b.billDate);
+  sheetEmpty=!rows.length;
+  if(rows.length||!raw.length)setBills(rows);
+}
+async function flush(){
+  if(syncing||!cfg.url)return;syncing=true;
+  try{
+    while(outbox.length){const op=outbox[0];await api(op.op==='put'?{action:'put',rows:op.rows}:{action:'delete',billDate:op.billDate});outbox.shift();lsSet(LSQ,outbox)}
+    await pull();mode='synced';lastErr='';
+  }catch(e){mode='offline';lastErr=e&&e.message||''}
+  syncing=false;render();
+}
+function queue(op){outbox.push(op);lsSet(LSQ,outbox)}
+async function putMany(list){
+  const ids=new Set(list.map(b=>b.billDate));setBills(raw.filter(x=>!ids.has(x.billDate)).concat(list));
+  if(cfg.url){queue({op:'put',rows:list.map(b=>rowOf(enrich(b)))});await flush()}
+}
+const putBill=b=>putMany([b]);
+async function dropBill(id){
+  setBills(raw.filter(x=>x.billDate!==id));
+  if(cfg.url){queue({op:'delete',billDate:id});await flush()}
+}
+async function initStore(){
+  const c=lsGet(LS,[]);if(Array.isArray(c)&&c.length)setBills(c);
+  if(Array.isArray(window.__TEST_BILLS))setBills(window.__TEST_BILLS);
+  mode=cfg.url?'loading':'local';render();
+  addEventListener('online',flush);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&cfg.url)flush()});
+  if(cfg.url)await flush();
+}
+const savedNote=()=>outbox.length?' Kept on this device and queued for the sheet.':cfg.url?' Written to your sheet.':'';
+
+/* ---------- range ---------- */
+function years(){return[...new Set(all.map(b=>b.y))].sort()}
+function inRange(){
+  const r=ui.range;
+  if(r==='12')return all.slice(-12);
+  if(r==='24')return all.slice(-24);
+  if(/^\d{4}$/.test(r)){const f=all.filter(b=>b.y===+r);if(f.length)return f}
+  return all;
+}
+function rangeLabel(f){return f.length?f[0].lab+' to '+f[f.length-1].lab:''}
+function pairsFor(f){
+  const byYm=new Map(all.map(b=>[b.ym,b])), cur=f.length<=12?f:f.slice(-12), p=[];
+  for(const b of cur){const a=byYm.get(b.ym-12);if(a)p.push([a,b])}
+  return p;
+}
+function drawChips(){
+  const box=$('chips');box.textContent='';
+  const opts=[['all','All'],['12','Last 12'],['24','Last 24'],...years().slice().reverse().map(y=>[String(y),String(y)])];
+  for(const[v,t]of opts)box.append(el('button',{type:'button','aria-pressed':String(ui.range===v),text:t,onclick:()=>{ui.range=v;saveUI();render()}}));
+  box.append(el('span',{class:'sep'}));
+  for(const[v,t]of[['day','Usage per day'],['bill','Usage per bill']])box.append(el('button',{type:'button','aria-pressed':String(ui.basis===v),text:t,onclick:()=>{ui.basis=v;saveUI();render()}}));
+}
+
+/* ---------- chart kit ---------- */
+function card(parent,title,sub,wide){
+  const c=el('section',{class:'card'+(wide?' wide':'')});
+  const tb=el('button',{class:'tbtn',type:'button','aria-pressed':'false',text:'Table',hidden:''});
+  const k={c,legend:el('div',{class:'legend'}),plot:el('div',{class:'plot'}),tbl:el('div',{class:'scroll',hidden:''}),tb};
+  tb.addEventListener('click',()=>{const on=k.tbl.hidden;k.tbl.hidden=!on;tb.setAttribute('aria-pressed',String(on))});
+  c.append(el('div',{class:'chead'},el('div',{},el('h3',{text:title}),sub?el('p',{class:'sub',text:sub}):null),tb),k.legend,k.plot,k.tbl);
+  parent.append(c);return k;
+}
+function note(k,text){k.c.append(el('p',{class:'note',text}))}
+function niceTicks(lo,hi){
+  const span=(hi-lo)||Math.abs(hi)||1, rawStep=span/4, pow=Math.pow(10,Math.floor(Math.log10(rawStep)));
+  const step=[1,2,2.5,5,10].find(s=>s*pow>=rawStep)*pow, a=Math.floor(lo/step+1e-9)*step, b=Math.ceil(hi/step-1e-9)*step, t=[];
+  for(let v=a;v<=b+step/2;v+=step)t.push(+v.toFixed(6));
+  return t;
+}
+function barPath(x,y0,y1,w,r){
+  r=Math.min(r,w/2,Math.abs(y0-y1));const d=y1<y0?1:-1;
+  return`M${x},${y0}V${y1+d*r}Q${x},${y1} ${x+r},${y1}H${x+w-r}Q${x+w},${y1} ${x+w},${y1+d*r}V${y0}Z`;
+}
+function legend(k,series){
+  k.legend.textContent='';
+  if(series.length<2)return;
+  for(const s of series){const i=el('i',{class:s.dash?'dash':s.type==='line'?'ln':''});if(!s.dash)i.style.background=s.color;k.legend.append(el('span',{},i,el('span',{text:s.name})))}
+}
+function tableView(k,o){
+  k.tb.hidden=false;k.tbl.textContent='';
+  const stack=o.series.filter(s=>s.type==='stack');
+  const t=el('table'),hr=el('tr',{},el('th',{text:o.xname||'Service month'}));
+  for(const s of o.series)hr.append(el('th',{text:s.name}));
+  if(stack.length>1)hr.append(el('th',{text:'Total'}));
+  t.append(el('thead',{},hr));const tb=el('tbody');
+  o.labels.forEach((lab,i)=>{const tr=el('tr',{},el('td',{text:lab}));for(const s of o.series)tr.append(el('td',{text:s.vals[i]==null?'':o.fmt(s.vals[i])}));if(stack.length>1)tr.append(el('td',{text:o.fmt(sum(stack,s=>s.vals[i]))}));tb.append(tr)});
+  t.append(tb);k.tbl.append(t);
+}
+/* o: labels, ticks[{i,text}], series[{name,type:'stack'|'bar'|'line',color,vals,dash}], fmt, tickFmt, events[{i,n}], float, h, sub[] */
+function xy(k,o){
+  legend(k,o.series);tableView(k,o);
+  const plot=k.plot;plot.textContent='';
+  const n=o.labels.length;
+  if(!n||!o.series.some(s=>s.vals.some(v=>v!=null))){plot.append(el('div',{class:'empty',text:'No data in this range.'}));return}
+  const W=Math.max(260,plot.clientWidth||340),H=o.h||200,m={l:40,r:10,t:16,b:22};
+  const stack=o.series.filter(s=>s.type==='stack'),bars=o.series.filter(s=>s.type==='bar'),lines=o.series.filter(s=>s.type==='line');
+  let lo=Infinity,hi=-Infinity;
+  for(let i=0;i<n;i++){
+    if(stack.length){hi=Math.max(hi,sum(stack,s=>s.vals[i]));lo=Math.min(lo,0)}
+    for(const s of bars.concat(lines)){const v=s.vals[i];if(v!=null){lo=Math.min(lo,v);hi=Math.max(hi,v)}}
+  }
+  if(!o.float||bars.length||stack.length){lo=Math.min(lo,0);hi=Math.max(hi,0)}
+  const T=niceTicks(lo,hi),tf=o.tickFmt||o.fmt;lo=T[0];hi=T[T.length-1];
+  m.l=Math.max(30,Math.max(...T.map(t=>tf(t).length))*6.4+12);
+  const pw=W-m.l-m.r,ph=H-m.t-m.b,band=pw/n,cx=i=>m.l+band*(i+.5),y=v=>m.t+ph*(1-(v-lo)/(hi-lo||1));
+  const svg=sv('svg',{viewBox:`0 0 ${W} ${H}`,height:H,role:'img',tabindex:'0','aria-label':o.aria||'Chart. Use the Table button for the values.'});
+  for(const t of T){
+    svg.append(sv('line',{x1:m.l,x2:W-m.r,y1:y(t),y2:y(t),style:`stroke:var(${t===0?'--axis':'--grid'})`,'stroke-width':1}));
+    svg.append(sv('text',{x:m.l-6,y:y(t)+4,'text-anchor':'end'},tf(t)));
+  }
+  for(const t of o.ticks||[])svg.append(sv('text',{x:cx(t.i),y:H-6,'text-anchor':'middle'},t.text));
+  for(const e of o.events||[]){
+    svg.append(sv('line',{x1:cx(e.i),x2:cx(e.i),y1:m.t+2,y2:m.t+ph,style:'stroke:var(--ink2)','stroke-width':1,'stroke-dasharray':'3 3'}));
+    svg.append(sv('circle',{cx:cx(e.i),cy:m.t-6,r:7,style:'fill:var(--surface);stroke:var(--axis)'}));
+    svg.append(sv('text',{x:cx(e.i),y:m.t-2.5,'text-anchor':'middle',style:'fill:var(--ink);font-size:10px'},String(e.n)));
+  }
+  const bw=Math.max(2,Math.min(24,band-(band>=10?2:1))),gap=band>=10?2:1;
+  if(stack.length)for(let i=0;i<n;i++){
+    let acc=0;const live=stack.filter(s=>s.vals[i]>0);
+    live.forEach((s,j)=>{const a=y(acc),b=y(acc+=s.vals[i]),x=cx(i)-bw/2,top=j===live.length-1,hgt=a-b-(top?0:gap);
+      if(hgt<=.4)return;
+      svg.append(top?sv('path',{d:barPath(x,a,b,bw,Math.min(4,bw/2)),style:`fill:${s.color}`}):sv('rect',{x,y:b+gap,width:bw,height:hgt,style:`fill:${s.color}`}));
+    });
+  }
+  for(const s of bars)for(let i=0;i<n;i++){const v=s.vals[i];if(v==null||v===0)continue;const c=s.colorAt?s.colorAt(v):s.color;svg.append(sv('path',{d:barPath(cx(i)-bw/2,y(0),y(v),bw,Math.min(4,bw/2)),style:`fill:${c}`}))}
+  for(const s of lines){
+    let d='',pen=false,last=-1;
+    for(let i=0;i<n;i++){const v=s.vals[i];if(v==null){pen=false;continue}d+=(pen?'L':'M')+cx(i).toFixed(1)+','+y(v).toFixed(1);pen=true;last=i}
+    const st=s.dash?'stroke:var(--ink2);stroke-dasharray:6 4;stroke-width:1.5':`stroke:${s.color};stroke-width:2`;
+    svg.append(sv('path',{d,fill:'none','stroke-linejoin':'round','stroke-linecap':'round',style:st}));
+    if(!s.dash){
+      if(n<=14)for(let i=0;i<n;i++)if(s.vals[i]!=null&&i!==last)svg.append(sv('circle',{cx:cx(i),cy:y(s.vals[i]),r:3,style:`fill:${s.color};stroke:var(--surface);stroke-width:1.5`}));
+      if(last>=0)svg.append(sv('circle',{cx:cx(last),cy:y(s.vals[last]),r:4.5,style:`fill:${s.color};stroke:var(--surface);stroke-width:2`}));
+    }
+  }
+  const cross=sv('line',{y1:m.t,y2:m.t+ph,style:'stroke:var(--ink2);display:none','stroke-width':1});svg.append(cross);
+  const tip=el('div',{class:'tip',hidden:''});
+  let cur=-1;
+  const show=i=>{
+    i=Math.max(0,Math.min(n-1,i));cur=i;cross.setAttribute('x1',cx(i));cross.setAttribute('x2',cx(i));cross.style.display='';
+    tip.textContent='';tip.append(el('div',{class:'t',text:(o.titles||o.labels)[i]}));
+    for(const s of o.series){const v=s.vals[i];if(v==null)continue;const ik=el('i');ik.style.background=s.dash?'var(--ink2)':(s.colorAt?s.colorAt(v):s.color);tip.append(el('div',{class:'r'},el('span',{},ik,el('span',{text:s.name})),el('b',{text:o.fmt(v)})))}
+    if(stack.length>1)tip.append(el('div',{class:'r tot'},el('span',{text:'Total'}),el('b',{text:o.fmt(sum(stack,s=>s.vals[i]))})));
+    if(o.extra)for(const[a,b]of o.extra(i)||[])tip.append(el('div',{class:'r'},el('span',{text:a}),el('b',{text:b})));
+    tip.hidden=false;
+    const sx=plot.clientWidth/W,px=cx(i)*sx,tw=tip.offsetWidth;
+    tip.style.left=Math.max(0,Math.min(plot.clientWidth-tw,px<plot.clientWidth/2?px+10:px-tw-10))+'px';
+  };
+  const hide=()=>{cross.style.display='none';tip.hidden=true;cur=-1};
+  const at=ev=>{const r=svg.getBoundingClientRect();show(Math.floor(((ev.clientX-r.left)/r.width*W-m.l)/band))};
+  svg.addEventListener('pointermove',at);svg.addEventListener('pointerdown',at);svg.addEventListener('pointerleave',hide);svg.addEventListener('blur',hide);
+  svg.addEventListener('keydown',ev=>{if(ev.key==='ArrowRight'){show(cur<0?n-1:cur+1);ev.preventDefault()}else if(ev.key==='ArrowLeft'){show(cur<0?n-1:cur-1);ev.preventDefault()}else if(ev.key==='Escape')hide()});
+  plot.append(svg,tip);
+}
+function timeTicks(f){
+  const n=f.length,t=[];
+  if(n<=13){f.forEach((b,i)=>t.push({i,text:n<=7?MON[b.m]:MON[b.m][0]}));return t}
+  f.forEach((b,i)=>{if(b.m===0)t.push({i,text:String(b.y)});else if(b.m===6&&n<=40)t.push({i,text:'Jul'})});
+  return t;
+}
+const titlesOf=f=>f.map(b=>b.lab+' service · billed '+fdate(b.billDate));
+function eventsOf(f){let n=0;const ev=[];f.forEach((b,i)=>{if(b.notes)ev.push({i,n:++n,b})});return ev}
+function eventList(parent,f){
+  const ev=eventsOf(f);if(!ev.length)return;
+  const k=card(parent,'Notes on these bills','The numbered markers on the charts point to these bills.',true);k.legend.remove();k.plot.remove();
+  const ul=el('ul',{class:'events'});
+  for(const e of ev)ul.append(el('li',{},el('b',{text:String(e.n)}),el('span',{text:e.b.lab+': '+e.b.notes})));
+  k.c.append(ul);
+}
+function trailing(fn,span=12){return all.map((b,i)=>i<span-1?null:sum(all.slice(i-span+1,i+1),fn))}
+const pick=(f,arr)=>f.map(b=>arr[all.indexOf(b)]);
+function yoy(k,f,fn,fmt,tickFmt){
+  let ys=[...new Set(f.map(b=>b.y))].sort();
+  if(ys.length===1&&years().includes(ys[0]-1))ys=[ys[0]-1,ys[0]];
+  ys=ys.slice(-4);
+  const allY=years(),series=ys.map(yv=>{const rank=allY.length-1-allY.indexOf(yv),vals=Array(12).fill(null);for(const b of all)if(b.y===yv)vals[b.m]=fn(b);return{name:String(yv),type:'line',color:`var(--y${Math.max(1,4-rank)})`,vals}});
+  xy(k,{labels:MON,xname:'Month',ticks:MON.map((mm,i)=>({i,text:mm[0]})),series,fmt,tickFmt,float:true});
+}
+function heat(parent,title,sub,fn,dp){
+  const k=card(parent,title,sub);k.legend.remove();k.plot.remove();
+  const ys=years().slice(-4),vals=all.map(fn).filter(v=>v!=null);if(!vals.length)return;
+  const lo=Math.min(...vals),hi=Math.max(...vals),t=el('table',{class:'heat'}),hr=el('tr',{},el('th',{text:''}));
+  ys.forEach(yv=>hr.append(el('th',{text:String(yv)})));t.append(el('thead',{},hr));
+  const tb=el('tbody');
+  MON.forEach((mm,m)=>{const tr=el('tr',{},el('td',{text:mm}));for(const yv of ys){const b=all.find(x=>x.y===yv&&x.m===m),v=b?fn(b):null;tr.append(v==null?el('td',{text:''}):el('td',{class:'h'+Math.min(6,Math.floor((v-lo)/((hi-lo)||1)*7)),text:num(v,dp)}))}tb.append(tr)});
+  const av=el('tr',{class:'avg'},el('td',{text:'Average'}));
+  for(const yv of ys){const bs=all.filter(x=>x.y===yv&&fn(x)!=null);av.append(el('td',{text:bs.length?num(sum(bs,fn)/bs.length,dp):''}))}
+  tb.append(av);t.append(tb);k.c.append(el('div',{style:'margin-top:8px'},t));
+  note(k,'Darker cells are higher. Columns are calendar years of service; a year with fewer than 12 months is still filling in.');
+}
+function tile(parent,label,value,unit,delta){
+  const v=el('div',{class:'v',text:value});if(unit)v.append(' ',el('small',{text:unit}));
+  const t=el('div',{class:'tile'},el('div',{class:'k',text:label}),v);
+  if(delta){const d=el('div',{class:'d'});if(delta.pct!=null){const up=delta.pct>0;d.append(el('b',{class:up?'bad':'good',text:(up?'▲ ':'▼ ')+Math.abs(delta.pct).toFixed(1)+'%'}),' ')}d.append(delta.text);t.append(d)}
+  parent.append(t);
+}
+const pct=(a,b)=>b?((a-b)/b*100):null;
+
+/* ---------- views ---------- */
+const useE=b=>b.kwh==null?null:ui.basis==='day'?b.kwh/b.days:b.kwh;
+const useW=b=>b.wUse==null?null:ui.basis==='day'?b.wUse/b.wd:b.wUse;
+const perE=()=>ui.basis==='day'?'kWh per day':'kWh per bill', perW=()=>ui.basis==='day'?WU+' per day':WU+' per bill';
+const dpU=()=>ui.basis==='day'?1:0;
+
+function vOverview(v,f){
+  const last=f[f.length-1],byYm=new Map(all.map(b=>[b.ym,b])),prev=byYm.get(last.ym-12),P=pairsFor(f);
+  const tiles=el('div',{class:'tiles'});v.append(tiles);
+  tile(tiles,'Latest bill, '+last.lab,usd(last.amt,2),'',prev?{pct:pct(last.amt,prev.amt),text:'vs '+usd(prev.amt,2)+' a year earlier'}:{text:'billed '+fdate(last.billDate)});
+  const cmp=P.length?' vs same '+P.length+' months a year earlier':'';
+  tile(tiles,'Total, '+f.length+' bills',usd(sum(f,b=>b.amt)),usd(sum(f,b=>b.amt)/f.length)+' avg',P.length?{pct:pct(sum(P,p=>p[1].amt),sum(P,p=>p[0].amt)),text:cmp.trim()}:{text:rangeLabel(f)});
+  tile(tiles,'Electricity',num(sum(f,b=>b.kwh)/sum(f,b=>b.days),1),'kWh/day',P.length?{pct:pct(sum(P,p=>p[1].kwh)/sum(P,p=>p[1].days),sum(P,p=>p[0].kwh)/sum(P,p=>p[0].days)),text:'use per day, year on year'}:{text:num(sum(f,b=>b.kwh))+' kWh in range'});
+  tile(tiles,'Water',num(sum(f,b=>b.wUse)/sum(f,b=>b.wd),1),WU+'/day',P.length?{pct:pct(sum(P,p=>p[1].wUse)/sum(P,p=>p[1].wd),sum(P,p=>p[0].wUse)/sum(P,p=>p[0].wd)),text:'use per day, year on year'}:{text:num(sum(f,b=>b.wUse))+' '+WU+' in range'});
+  const g=el('div',{class:'grid',style:'margin-top:12px'});v.append(g);
+  const ev=eventsOf(f);
+  xy(card(g,'What each bill was made of','Dollars per bill by service, '+rangeLabel(f),true),{labels:f.map(b=>b.lab),titles:titlesOf(f),ticks:timeTicks(f),events:ev,h:230,fmt:x=>usd(x,2),tickFmt:x=>usd(x),series:[
+    {name:'Electricity',type:'stack',color:'var(--s1)',vals:f.map(b=>b.eTot)},{name:'Water',type:'stack',color:'var(--s2)',vals:f.map(b=>b.wTot)},{name:'Sewer',type:'stack',color:'var(--s3)',vals:f.map(b=>b.sTot)},{name:'Storm water',type:'stack',color:'var(--s4)',vals:f.map(b=>b.stormV)},{name:'Recycling',type:'stack',color:'var(--s5)',vals:f.map(b=>b.recV)}]});
+  yoy(card(g,'Same month, year against year','Total bill in dollars by month of service'),f,b=>b.amt,x=>usd(x,2),x=>usd(x));
+  const tr=trailing(b=>b.amt),k3=card(g,'Twelve-month running total','Sum of the latest 12 bills at each point. Seasons cancel out, so the slope is the real trend.');
+  xy(k3,{labels:f.map(b=>b.lab),titles:titlesOf(f),ticks:timeTicks(f),float:true,fmt:x=>usd(x),series:[{name:'12-month total',type:'line',color:'var(--s1)',vals:pick(f,tr)}]});
+  if(!pick(f,tr).some(x=>x!=null))note(k3,'Needs at least 12 bills before the first point can be drawn.');
+  yearTable(g);
+  eventList(g,f);
+}
+function yearTable(g){
+  const k=card(g,'Calendar years of service','Every bill on file, grouped by the year the service fell in',true);k.legend.remove();k.plot.remove();
+  const t=el('table'),hr=el('tr');['Year','Bills','Total','Avg bill','Electricity','Water + sewer','kWh','kWh/day',WU,WU+'/day'].forEach(h=>hr.append(el('th',{text:h})));t.append(el('thead',{},hr));
+  const tb=el('tbody');
+  for(const yv of years().slice().reverse()){const bs=all.filter(b=>b.y===yv),c=[String(yv)+(bs.length<12?' (part)':''),bs.length,usd(sum(bs,b=>b.amt)),usd(sum(bs,b=>b.amt)/bs.length),usd(sum(bs,b=>b.eTot)),usd(sum(bs,b=>b.wTot+b.sTot)),num(sum(bs,b=>b.kwh)),num(sum(bs,b=>b.kwh)/sum(bs,b=>b.days),1),num(sum(bs,b=>b.wUse)),num(sum(bs,b=>b.wUse)/sum(bs,b=>b.wd),1)];const tr=el('tr');c.forEach(x=>tr.append(el('td',{text:String(x)})));tb.append(tr)}
+  t.append(tb);k.c.append(el('div',{class:'scroll',style:'max-height:none'},t));
+}
+function vElectric(v,f){
+  const last=f[f.length-1],tiles=el('div',{class:'tiles'}),P=pairsFor(f);v.append(tiles);
+  tile(tiles,'Latest, '+last.lab,num(last.kwh),'kWh',{text:num(last.kwh/last.days,1)+' kWh/day over '+last.days+' days'});
+  tile(tiles,'All-in price',cents(last.allin),'/kWh',{text:'electric total ÷ kWh, latest bill'});
+  tile(tiles,'In range',num(sum(f,b=>b.kwh)),'kWh',P.length?{pct:pct(sum(P,p=>p[1].kwh),sum(P,p=>p[0].kwh)),text:'kWh vs a year earlier'}:{text:rangeLabel(f)});
+  tile(tiles,'Electric cost',usd(sum(f,b=>b.eTot)),'',P.length?{pct:pct(sum(P,p=>p[1].eTot),sum(P,p=>p[0].eTot)),text:'dollars vs a year earlier'}:{text:rangeLabel(f)});
+  const g=el('div',{class:'grid',style:'margin-top:12px'});v.append(g);
+  const ev=eventsOf(f),avg=all.map((b,i)=>i<11?null:(ui.basis==='day'?sum(all.slice(i-11,i+1),x=>x.kwh)/sum(all.slice(i-11,i+1),x=>x.days):sum(all.slice(i-11,i+1),x=>x.kwh)/12));
+  xy(card(g,'Electricity used',perE()+', with the 12-month average',true),{labels:f.map(b=>b.lab),titles:titlesOf(f),ticks:timeTicks(f),events:ev,h:220,fmt:x=>num(x,dpU()),tickFmt:x=>num(x),
+    extra:i=>[['Season',f[i].seas],['Plan',f[i].plan||'']],series:[{name:perE(),type:'bar',color:'var(--s1)',vals:f.map(useE)},{name:'12-month average',type:'line',dash:true,vals:pick(f,avg)}]});
+  yoy(card(g,'Same month, year against year',perE()+' by month of service'),f,useE,x=>num(x,dpU()),x=>num(x));
+  heat(g,'Month by year',perE(),useE,dpU());
+  xy(card(g,'Price of a kWh','Cents per kWh. All-in is the whole electric charge divided by kWh; energy only leaves out the service charge, adjustment, credit and tax.'),{labels:f.map(b=>b.lab),titles:titlesOf(f),ticks:timeTicks(f),events:ev,float:true,fmt:cents,tickFmt:x=>num(x,x%1?1:0)+'¢',
+    series:[{name:'All-in',type:'line',color:'var(--s1)',vals:f.map(b=>b.allin)},{name:'Energy only',type:'line',color:'var(--s2)',vals:f.map(b=>b.eRate)}]});
+  xy(card(g,'Energy cost adjustment','Cents per kWh added to, or taken off, each bill. Below zero is a credit.'),{labels:f.map(b=>b.lab),titles:titlesOf(f),ticks:timeTicks(f),fmt:cents,tickFmt:x=>num(x,1)+'¢',
+    extra:i=>[['On this bill',usd(f[i].eca,2)]],series:[{name:'Adjustment',type:'bar',color:'var(--up)',colorAt:x=>x<0?'var(--down)':'var(--up)',vals:f.map(b=>b.ecaRate)}]});
+  touCard(g,f);
+  eventList(g,f);
+}
+function touCard(g,f){
+  const tb=f.filter(b=>b.tou&&b.kwh);if(!tb.length)return;
+  const k=card(g,'Time of Use bills','Share of kWh in each period, and what the same kWh would have cost at the last flat rate on file',true);k.plot.remove();
+  const parts=[['On-peak','onK','onD','var(--s1)'],['Off-peak','offK','offD','var(--s2)'],['Super off-peak','supK','supD','var(--s3)']];
+  k.legend.textContent='';for(const p of parts){const i=el('i');i.style.background=p[3];k.legend.append(el('span',{},i,el('span',{text:p[0]})))}
+  const t=el('table'),hr=el('tr');['Service month','On-peak','Off-peak','Super off-peak','Time of Use energy','Flat-rate estimate','Difference'].forEach(h=>hr.append(el('th',{text:h})));t.append(el('thead',{},hr));const body=el('tbody');let used=new Set(),tot=0;
+  for(const b of tb){
+    k.c.append(el('div',{class:'rowlab'},el('b',{text:b.lab}),el('span',{text:num(b.kwh)+' kWh'})));
+    const seg=el('div',{class:'seg'});
+    for(const p of parts){const share=(b[p[1]]||0)/b.kwh;if(share<=0)continue;const d=el('div',{title:p[0]+': '+num(b[p[1]])+' kWh, '+Math.round(share*100)+'%',text:share>=.1?Math.round(share*100)+'%':''});d.style.flex=share+' 1 0';d.style.background=p[3];seg.append(d)}
+    k.c.append(seg);
+    const ref=[...all].reverse().find(x=>!x.tou&&x.seas===b.seas&&x.eFlat&&x.kwh&&x.billDate<b.billDate),flat=ref?ref.eFlat/ref.kwh*b.kwh:null,tr=el('tr',{},el('td',{text:b.lab}));
+    for(const p of parts)tr.append(el('td',{text:b[p[1]]?cents(b[p[2]]/b[p[1]]*100)+'/kWh':''}));
+    tr.append(el('td',{text:usd(b.energy,2)}),el('td',{text:flat==null?'':usd(flat,2)}),el('td',{text:flat==null?'':usd(b.energy-flat,2)}));body.append(tr);
+    if(ref){used.add(b.seas+' '+cents(ref.eFlat/ref.kwh*100)+' ('+ref.lab+')');tot+=b.energy-flat}
+  }
+  t.append(body);k.c.append(el('div',{class:'scroll',style:'max-height:none'},t));
+  note(k,(tot<0?'Time of Use has cost '+usd(-tot,2)+' less':'Time of Use has cost '+usd(tot,2)+' more')+' in energy charges across these bills than the flat-rate estimate. Flat rates used: '+[...used].join(', ')+'. The flat rate may have changed since those bills, so treat the difference as an estimate.');
+}
+function vWater(v,f){
+  const last=f[f.length-1],tiles=el('div',{class:'tiles'});v.append(tiles);const P=pairsFor(f);
+  tile(tiles,'Latest, '+last.lab,num(last.wUse),WU,{text:num(last.wUse/last.wd,1)+' '+WU+'/day, about '+num(last.wUse/last.wd*7.48)+' gal/day'});
+  tile(tiles,'Water + sewer',cents((last.wTot+last.sTot)/last.wUse*100),'/'+WU,{text:'all-in, latest bill'});
+  tile(tiles,'In range',num(sum(f,b=>b.wUse)),WU,P.length?{pct:pct(sum(P,p=>p[1].wUse),sum(P,p=>p[0].wUse)),text:'use vs a year earlier'}:{text:rangeLabel(f)});
+  tile(tiles,'Water + sewer cost',usd(sum(f,b=>b.wTot+b.sTot)),'',P.length?{pct:pct(sum(P,p=>p[1].wTot+p[1].sTot),sum(P,p=>p[0].wTot+p[0].sTot)),text:'dollars vs a year earlier'}:{text:rangeLabel(f)});
+  const g=el('div',{class:'grid',style:'margin-top:12px'});v.append(g);
+  const ev=eventsOf(f),avg=all.map((b,i)=>i<11?null:(ui.basis==='day'?sum(all.slice(i-11,i+1),x=>x.wUse)/sum(all.slice(i-11,i+1),x=>x.wd):sum(all.slice(i-11,i+1),x=>x.wUse)/12));
+  xy(card(g,'Water used',perW()+', with the 12-month average',true),{labels:f.map(b=>b.lab),titles:titlesOf(f),ticks:timeTicks(f),events:ev,h:220,fmt:x=>num(x,dpU()),tickFmt:x=>num(x),
+    series:[{name:perW(),type:'bar',color:'var(--s1)',vals:f.map(useW)},{name:'12-month average',type:'line',dash:true,vals:pick(f,avg)}]});
+  yoy(card(g,'Same month, year against year',perW()+' by month of service'),f,useW,x=>num(x,dpU()),x=>num(x));
+  heat(g,'Month by year',perW(),useW,dpU());
+  xy(card(g,'Water and sewer dollars','Per bill. Sewer is billed on the water reading, so the two move together.'),{labels:f.map(b=>b.lab),titles:titlesOf(f),ticks:timeTicks(f),events:ev,fmt:x=>usd(x,2),tickFmt:x=>usd(x),
+    series:[{name:'Water',type:'stack',color:'var(--s2)',vals:f.map(b=>b.wTot)},{name:'Sewer',type:'stack',color:'var(--s3)',vals:f.map(b=>b.sTot)}]});
+  xy(card(g,'Price of a '+WU.replace('cu ft','cubic foot'),'Cents per '+WU+', all-in: each service total divided by the water reading'),{labels:f.map(b=>b.lab),titles:titlesOf(f),ticks:timeTicks(f),float:true,fmt:cents,tickFmt:x=>num(x,1)+'¢',
+    series:[{name:'Water',type:'line',color:'var(--s2)',vals:f.map(b=>b.wRate)},{name:'Sewer',type:'line',color:'var(--s3)',vals:f.map(b=>b.sRate)}]});
+  eventList(g,f);
+}
+function vCosts(v,f){
+  const g=el('div',{class:'grid'});v.append(g);const P=pairsFor(f),last=f[f.length-1];
+  const k=card(g,'What changed against a year earlier',P.length?P.length+' bills ('+P[0][1].lab+' to '+P[P.length-1][1].lab+') against the same months a year before':'Needs bills from the same months a year earlier',true);k.legend.remove();k.plot.remove();
+  if(P.length){
+    const A=P.map(p=>p[0]),B=P.map(p=>p[1]),split=(q,c)=>{const q0=sum(A,q),q1=sum(B,q),c0=sum(A,c),c1=sum(B,c);if(!q0||!q1)return[0,c1-c0];return[(q1-q0)*(c0/q0),(c1/q1-c0/q0)*q1]};
+    const e=split(b=>b.kwh,b=>b.eTot),w=split(b=>b.wUse,b=>b.wTot),s=split(b=>b.wUse,b=>b.sTot);
+    const rows=[['Electricity: amount used',e[0]],['Electricity: price per kWh',e[1]],['Water: amount used',w[0]],['Water: price',w[1]],['Sewer: volume',s[0]],['Sewer: price',s[1]],['Storm water fee',sum(B,b=>b.stormV)-sum(A,b=>b.stormV)],['Recycling fee',sum(B,b=>b.recV)-sum(A,b=>b.recV)]];
+    const mx=Math.max(...rows.map(r=>Math.abs(r[1])),1),d=el('div',{class:'dv'});
+    for(const[name,val]of rows){const bar=el('i'),wd=Math.abs(val)/mx*50;bar.style.width=wd+'%';bar.style.left=(val<0?50-wd:50)+'%';bar.style.background=val<0?'var(--down)':'var(--up)';d.append(el('span',{text:name}),el('div',{class:'trk'},bar),el('b',{text:(val>0?'+':'')+usd(val,2)}))}
+    const c0=sum(A,b=>b.sum),c1=sum(B,b=>b.sum);
+    d.append(el('span',{class:'sum',text:'Total change'}),el('span',{class:'sum',text:usd(c0)+' to '+usd(c1)}),el('b',{class:'sum',text:(c1>c0?'+':'')+usd(c1-c0,2)}));
+    k.c.append(d);
+    note(k,'Bars to the right added to the bills, bars to the left took away. Amount used is the change in kWh or '+WU+' at last year\'s average price; price is the change in the all-in rate (charges, adjustments and taxes) on this year\'s usage.');
+  }
+  const k2=card(g,'Where the latest bill goes',last.lab+' service, '+usd(last.amt,2));k2.legend.remove();k2.plot.remove();
+  const itemised=['eSvc','wSvc','sSvc'].every(x=>typeof last[x]==='number'),segs=[['Usage charges',last.usage,'var(--s1)'],['Fixed charges',last.fixed,'var(--s2)'],['Taxes, adjustments and credits',last.taxadj,'var(--s3)']];
+  if(itemised&&segs.every(s=>s[1]>=0)){
+    const seg=el('div',{class:'seg'});for(const s of segs){if(s[1]<=0)continue;const sh=s[1]/last.sum,d=el('div',{title:s[0]+': '+usd(s[1],2),text:sh>=.12?Math.round(sh*100)+'%':''});d.style.flex=sh+' 1 0';d.style.background=s[2];seg.append(d)}
+    k2.c.append(seg);
+  }
+  const d2=el('div',{class:'dv',style:'grid-template-columns:auto minmax(0,1fr) auto'});
+  for(const s of segs){const i=el('i',{style:'display:inline-block;width:10px;height:10px;border-radius:2px'});i.style.background=s[2];d2.append(i,el('span',{text:s[0]}),el('b',{text:usd(s[1],2)}))}
+  k2.c.append(d2);
+  note(k2,itemised?'Fixed charges are the service charges plus storm water and recycling: '+usd(last.fixed,2)+' you pay before using anything.':'This bill does not itemise every service charge, so some fixed cost is inside the usage lines.');
+  xy(card(g,'Itemised fixed charges','Dollars per bill. Earlier bills folded service charges into the usage lines; the notes mark when each one was split out.'),{labels:f.map(b=>b.lab),titles:titlesOf(f),ticks:timeTicks(f),events:eventsOf(f),fmt:x=>usd(x,2),tickFmt:x=>usd(x),series:[
+    {name:'Electric service',type:'stack',color:'var(--s1)',vals:f.map(b=>b.eSvc||0)},{name:'Water service',type:'stack',color:'var(--s2)',vals:f.map(b=>b.wSvc||0)},{name:'Sewer service',type:'stack',color:'var(--s3)',vals:f.map(b=>b.sSvc||0)},{name:'Storm water',type:'stack',color:'var(--s4)',vals:f.map(b=>b.stormV)},{name:'Recycling',type:'stack',color:'var(--s5)',vals:f.map(b=>b.recV)}]});
+  xy(card(g,'Cost per day','Bill amount divided by the days in the electric read, which evens out long and short billing periods',true),{labels:f.map(b=>b.lab),titles:titlesOf(f),ticks:timeTicks(f),h:200,fmt:x=>usd(x,2),tickFmt:x=>usd(x),
+    series:[{name:'Dollars per day',type:'bar',color:'var(--s1)',vals:f.map(b=>b.amt/b.days)},{name:'12-month average',type:'line',dash:true,vals:pick(f,all.map((b,i)=>i<11?null:sum(all.slice(i-11,i+1),x=>x.amt)/sum(all.slice(i-11,i+1),x=>x.days)))}]});
+  yearTable(g);
+  eventList(g,f);
+}
+
+/* ---------- bills pane ---------- */
+const FORM=[['Bill',[['billDate','Bill date','d'],['dueDate','Due date','d'],['amount','Bill amount $','n'],['plan','Rate plan','plan'],['payDate','Prior payment date','d'],['pay','Prior payment $','n'],['notes','Notes','t']]],
+ ['Electricity',[['eRead','Read date','d'],['eDays','Days','n'],['kwh','kWh used','n'],['meter','Meter number','s'],['eSvc','Service charge $','n'],['eFlat','Energy charge $ (flat rate)','n','std'],['onK','On-peak kWh','n','tou'],['onD','On-peak $','n','tou'],['offK','Off-peak kWh','n','tou'],['offD','Off-peak $','n','tou'],['supK','Super off-peak kWh','n','tou'],['supD','Super off-peak $','n','tou'],['eca','Energy cost adjustment $','n'],['ptp','Prime Time Power credit $','n'],['eTax','Local option tax $','n']]],
+ ['Water',[['wRead','Read date','d'],['wDays','Days','n'],['wUse','Usage ('+WU+')','n'],['wSvc','Service charge $','n'],['wUseD','Usage charge $','n'],['wTax','Excise tax $','n']]],
+ ['Sewer and other',[['sSvc','Sewer service charge $','n'],['sUseD','Sewer usage charge $','n'],['storm','Storm water $','n'],['recyc','Recycling $','n']]]];
+let editing=null,pending=null,armed=false;
+function buildForm(){
+  const box=$('formFields');
+  for(const[title,fields]of FORM){
+    const grid=el('div',{class:'fields'});
+    for(const[key,label,type,only]of fields){
+      let inp;
+      if(type==='plan'){inp=el('select',{id:'f_'+key},el('option',{value:'Standard',text:'Standard'}),el('option',{value:'Time of Use',text:'Time of Use'}))}
+      else inp=el('input',{id:'f_'+key,type:type==='d'?'date':'text',inputmode:type==='n'?'decimal':null,autocomplete:'off'});
+      grid.append(el('label',{class:type==='t'?'span2':null,'data-only':only||null},label,inp));
+    }
+    box.append(el('fieldset',{},el('legend',{text:title}),grid));
+  }
+  $('billForm').addEventListener('input',formCheck);
+}
+const fv=k=>$('f_'+k).value.trim();
+const fnum=k=>{const s=fv(k).replace(/[$,\s]/g,'');if(s==='')return null;const v=Number(s);return isFinite(v)?v:NaN};
+function formRead(){
+  const b={},bad=[];
+  for(const[,fields]of FORM)for(const[key,label,type]of fields){
+    if(type==='n'){const v=fnum(key);if(Number.isNaN(v))bad.push(label);else if(v!=null)b[key]=v}
+    else if(fv(key))b[key]=fv(key);
+  }
+  if(b.plan==='Time of Use')delete b.eFlat;else for(const k of['onK','offK','supK','onD','offD','supD'])delete b[k];
+  return{b,bad};
+}
+function formCheck(){
+  const tou=fv('plan')==='Time of Use';
+  document.querySelectorAll('#formFields [data-only]').forEach(l=>l.hidden=(l.dataset.only==='tou')!==tou);
+  const{b,bad}=formRead(),box=$('formCheck'),e=enrich({billDate:b.billDate||iso(new Date()),...b,amount:undefined});
+  box.className='check';
+  if(bad.length){box.className='check bad';box.textContent='Not a number: '+bad.join(', ');return false}
+  if(b.amount==null){box.textContent='Line items add up to '+usd(e.sum,2)+' (electricity '+usd(e.eTot,2)+', water '+usd(e.wTot,2)+', sewer '+usd(e.sTot,2)+'). Enter the bill amount to check it.';return true}
+  const diff=r2(e.sum-b.amount);
+  if(Math.abs(diff)<.005)box.textContent='Line items add up to the bill amount, '+usd(b.amount,2)+'.';
+  else{box.className='check bad';box.textContent='Line items add up to '+usd(e.sum,2)+' but the bill amount is '+usd(b.amount,2)+', a difference of '+usd(diff,2)+'. You can still save.'}
+  return true;
+}
+function formFill(b){for(const[,fields]of FORM)for(const[key]of fields)$('f_'+key).value=b&&b[key]!=null?b[key]:(key==='plan'?'Standard':'');formCheck()}
+function formReset(){editing=null;armed=false;formFill(null);$('formTitle').textContent='Add a bill';$('btnDelete').hidden=true;$('btnDelete').textContent='Delete this bill'}
+function editBill(id){const b=raw.find(x=>x.billDate===id);if(!b)return;editing=id;armed=false;formFill(b);$('formTitle').textContent='Edit the bill of '+fdate(id);$('btnDelete').hidden=false;$('btnDelete').textContent='Delete this bill';$('formBox').open=true;$('formMsg').textContent='';$('formBox').scrollIntoView({block:'start'})}
+function wireBills(){
+  buildForm();formFill(null);
+  $('btnNew').addEventListener('click',()=>{formReset();$('formBox').open=true;$('formBox').scrollIntoView({block:'start'});$('f_billDate').focus()});
+  $('btnClear').addEventListener('click',formReset);
+  $('btnPrefill').addEventListener('click',()=>{const l=raw[raw.length-1];if(!l){$('formMsg').textContent='No earlier bill to copy from.';return}for(const k of['plan','meter','eSvc','wSvc','sSvc','storm','recyc'])if(l[k]!=null)$('f_'+k).value=l[k];formCheck();$('formMsg').textContent='Copied plan, meter and fixed charges from the bill of '+fdate(l.billDate)+'. Check them against the new bill.'});
+  $('billForm').addEventListener('submit',async ev=>{
+    ev.preventDefault();const{b,bad}=formRead(),msg=$('formMsg');
+    if(bad.length){msg.textContent='Fix the fields that are not numbers, then save again.';return}
+    if(!b.billDate){msg.textContent='Enter the bill date, then save again.';$('f_billDate').focus();return}
+    if(b.kwh==null&&b.wUse==null&&b.amount==null){msg.textContent='Enter at least the bill amount or a meter reading, then save again.';return}
+    const prev=raw[raw.length-1],e=enrich(b);
+    b.eTotal=e.eTot;b.wTotal=e.wTot;b.sTotal=e.sTot;b.season=e.seas;if(b.amount==null)b.amount=e.sum;if(!b.group&&prev&&prev.group&&prev.plan===b.plan)b.group=prev.group;
+    const old=editing,keep=old?raw.find(x=>x.billDate===old):null;if(keep&&keep.group&&!b.group)b.group=keep.group;
+    $('btnSave').disabled=true;
+    try{if(old&&old!==b.billDate)await dropBill(old);await putBill(b);formReset();msg.textContent='Saved the bill of '+fdate(b.billDate)+'.'+savedNote();render()}
+    catch(err){msg.textContent='Could not save: '+(err&&err.message||'the store refused the write')+'. Nothing was changed; try again.'}
+    $('btnSave').disabled=false;
+  });
+  $('btnDelete').addEventListener('click',async()=>{
+    if(!editing)return;if(!armed){armed=true;$('btnDelete').textContent='Select again to delete the bill of '+fdate(editing);return}
+    const id=editing;try{await dropBill(id);formReset();$('formMsg').textContent='Deleted the bill of '+fdate(id)+'.'+savedNote();render()}catch(err){$('formMsg').textContent='Could not delete: '+(err&&err.message||'the store refused')+'.'}
+  });
+  $('btnSite').addEventListener('click',readSite);$('siteFile').addEventListener('change',readSite);$('btnSiteAll').addEventListener('click',saveSiteAll);
+  $('impFile').addEventListener('change',async ev=>{const fl=ev.target.files[0];if(fl){$('impText').value=await fl.text();parseImport()}});
+  $('btnParse').addEventListener('click',parseImport);
+  $('btnApply').addEventListener('click',async()=>{
+    if(!pending)return;const list=pending,msg=$('impMsg');pending=null;$('btnApply').disabled=true;msg.textContent='Importing '+list.length+' bills';
+    await putMany(list);msg.textContent='Imported '+list.length+' bills.'+savedNote();$('impText').value='';$('impFile').value='';render();
+  });
+  $('btnExport').addEventListener('click',()=>{
+    const a=el('a',{href:URL.createObjectURL(new Blob([toText(',')],{type:'text/csv'})),download:'ames_utility_bills.csv'});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+  });
+  $('btnUpload').addEventListener('click',async()=>{$('btnUpload').disabled=true;queue({op:'put',rows:all.map(rowOf)});await flush();$('btnUpload').disabled=false});
+  $('c_url').value=cfg.url;$('c_token').value=cfg.token;$('connBox').open=!cfg.url;
+  $('connForm').addEventListener('submit',async ev=>{
+    ev.preventDefault();const msg=$('connMsg'),url=$('c_url').value.trim(),token=$('c_token').value.trim();
+    if(url&&!/^https:\/\/script\.google\.com\/.+\/exec$/.test(url)){msg.textContent='The web app URL should start with https://script.google.com/ and end in /exec.';return}
+    cfg={url,token};lsSet(LSCFG,cfg);
+    if(!url){mode='local';msg.textContent='Disconnected. Bills stay on this device.';render();return}
+    msg.textContent='Testing the connection';
+    try{await api({action:'ping'})}catch(e){mode='offline';lastErr=e.message;msg.textContent='Could not connect: '+e.message+'. Check the URL and token, and that the deployment allows access by Anyone.';render();return}
+    await flush();msg.textContent=mode==='synced'?'Connected. '+(sheetEmpty?'The sheet has no bills yet.':all.length+' bills loaded from the sheet.'):'Connected, but the first sync failed: '+lastErr;
+  });
+  $('btnCopy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(toText('\t'));$('storeMsg').textContent='Copied '+raw.length+' bills. Paste into a spreadsheet.'}catch(e){$('storeMsg').textContent='The browser blocked the copy.'}});
+}
+function splitRows(text){
+  const delim=(text.split('\n')[0]||'').includes('\t')?'\t':',',rows=[];let row=[],cell='',q=false;
+  for(let i=0;i<text.length;i++){const c=text[i];
+    if(q){if(c==='"'){if(text[i+1]==='"'){cell+='"';i++}else q=false}else cell+=c}
+    else if(c==='"'&&cell==='')q=true;else if(c===delim){row.push(cell);cell=''}else if(c==='\n'){row.push(cell);rows.push(row);row=[];cell=''}else if(c!=='\r')cell+=c}
+  if(cell!==''||row.length){row.push(cell);rows.push(row)}
+  return rows.filter(r=>r.some(c=>c.trim()!==''));
+}
+function toISO(s){s=String(s).trim();let m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);if(m)return m[3]+'-'+m[1].padStart(2,'0')+'-'+m[2].padStart(2,'0');m=s.match(/^(\d{4})-(\d{2})-(\d{2})/);return m?m[1]+'-'+m[2]+'-'+m[3]:null}
+function parseImport(){
+  const msg=$('impMsg'),rows=splitRows($('impText').value);pending=null;$('btnApply').disabled=true;
+  if(rows.length<2){msg.textContent='Paste the header row and at least one bill, or choose a file.';return}
+  const head=rows[0].map(h=>h.trim().toLowerCase()),map=F.map(([k,h,t])=>[k,head.indexOf(h.toLowerCase()),t]);
+  if(map[0][1]<0){msg.textContent='No "Bill Date" column found in the first row. The header must match the spreadsheet layout.';return}
+  const out=[];let skipped=0;
+  for(const r of rows.slice(1)){
+    const b={};
+    for(const[k,i,t]of map){if(i<0)continue;const s=(r[i]||'').trim();if(s==='')continue;
+      if(t==='n'){const v=Number(s.replace(/[$,]/g,''));if(isFinite(v))b[k]=v}else if(t==='d'){const d=toISO(s);if(d)b[k]=d}else b[k]=s.slice(0,400)}
+    if(b.billDate)out.push(b);else skipped++;
+  }
+  if(!out.length){msg.textContent='No rows with a readable bill date (use MM/DD/YYYY or YYYY-MM-DD).';return}
+  const have=new Set(raw.map(b=>b.billDate)),fresh=out.filter(b=>!have.has(b.billDate)).length,off=out.map(enrich).filter(e=>Math.abs(e.sum-e.amt)>.005).length;
+  pending=out;$('btnApply').disabled=false;
+  msg.textContent=out.length+' bills read: '+fresh+' new, '+(out.length-fresh)+' already on file and will be replaced.'+(skipped?' '+skipped+' rows skipped for a missing date.':'')+(off?' '+off+' have line items that do not add up to the bill amount.':' Every bill\'s line items add up.')+' Select Import to save them.';
+}
+function toText(delim){
+  const q=x=>{x=x==null?'':String(x);return delim===','&&/[",\n]/.test(x)?'"'+x.replace(/"/g,'""')+'"':x.replace(/[\t\n]/g,' ')},us=x=>{const[y,m,d]=x.split('-');return m+'/'+d+'/'+y};
+  const dates=new Set(F.filter(f=>f[2]==='d').map(f=>f[1])),lines=[EXPORT_ORDER.map(q).join(delim)];
+  for(const e of all){const o=rowOf(e);lines.push(EXPORT_ORDER.map(h=>q(dates.has(h)&&o[h]?us(o[h]):o[h])).join(delim))}
+  return lines.join('\n');
+}
+/* ---------- city website statement reader ---------- */
+function parseSite(text){
+  const L=text.replace(/\r/g,'').split('\n').map(x=>x.replace(/\s+/g,' ').trim());
+  const after=re=>{const i=L.findIndex(x=>re.test(x));if(i<0)return'';for(let j=i+1;j<Math.min(L.length,i+5);j++)if(L[j])return L[j];return''};
+  const money=x=>{const neg=/-|\(/.test(x),v=Number(x.replace(/[^\d.]/g,''));return neg?-v:v};
+  const b={},unk=[],add=(k,v)=>{b[k]=r2((b[k]||0)+v)},later=(k,d)=>{if(d&&(!b[k]||d>b[k]))b[k]=d};
+  const bd=toISO(after(/^\* ?Bill Date:/i)),dd=toISO(after(/^\* ?Due Date:/i)),am=after(/^\* ?Bill Amount:/i);
+  if(bd)b.billDate=bd;if(dd)b.dueDate=dd;if(/\d/.test(am))b.amount=money(am);
+  const pay=L.map(x=>x.match(/^(\d\d\/\d\d\/\d{4}) (-\$[\d,]*\.\d\d) .*PAYMENT/i)).find(Boolean);
+  if(pay){b.payDate=toISO(pay[1]);b.pay=money(pay[2])}
+  const meters=[];
+  for(const x of L){const m=x.match(/^(EL|WA) (\d\d\/\d\d\/\d{4}) \S+ (\S+) (\d+) ([\d,]*\.?\d+)/);if(!m)continue;const d=toISO(m[2]),days=+m[4],use=Number(m[5].replace(/,/g,''));
+    if(m[1]==='EL'){later('eRead',d);add('eDays',days);add('kwh',use);if(!meters.includes(m[3]))meters.push(m[3])}else{later('wRead',d);add('wDays',days);add('wUse',use)}}
+  if(meters.length)b.meter=meters.join(' / ');
+  let i0=L.findIndex(x=>/Current Charge Detail/i.test(x)),i1=L.findIndex(x=>/current account balance/i.test(x)),cur='',n=0;
+  if(i0<0)i0=0;if(i1<0)i1=L.length;
+  for(const x of L.slice(i0,i1)){
+    const m=x.match(/^(.*?) ?(-?[\d,]*\.\d\d) (\(?-?\$-?[\d,]*\.\d\d\)?) (\S+)$/);if(!m)continue;n++;
+    const d=m[1].toUpperCase(),cons=Number(m[2].replace(/,/g,'')),amt=money(m[3]),tax=/TAX/.test(d),sm=d.match(/^(EL|WA|SW|RS|RW) /);
+    if(sm&&!tax)cur=sm[1];
+    const svc=/SVCH|SERVICE CHARGE/.test(d);
+    if(tax){if(/^EL|ELEC/.test(d))add('eTax',amt);else if(/^WA|WATER/.test(d))add('wTax',amt);else unk.push(m[1])}
+    else if(/RECYCL/.test(d))add('recyc',amt);
+    else if(/STORM/.test(d))add('storm',amt);
+    else if(/SEWER/.test(d)||cur==='SW')add(svc?'sSvc':'sUseD',amt);
+    else if(cur==='WA')add(svc?'wSvc':'wUseD',amt);
+    else if(cur==='EL'){
+      if(/SUMMER|SUM\./.test(d))b.season='Summer';else if(/WINTER|WINT\./.test(d))b.season='Winter';
+      if(svc){add('eSvc',amt);b.group=m[4]}
+      else if(/SUPER/.test(d)){add('supK',cons);add('supD',amt)}
+      else if(/OFF PEAK/.test(d)){add('offK',cons);add('offD',amt)}
+      else if(/ON PEAK/.test(d)){add('onK',cons);add('onD',amt)}
+      else if(/COST ADJ/.test(d))add('eca',amt);
+      else if(/PRIME|CREDIT/.test(d)||amt<0)add('ptp',amt);
+      else if(cons>0)add('eFlat',amt);
+      else unk.push(m[1]);
+    }else unk.push(m[1]);
+  }
+  b.plan=b.onK!=null||b.offK!=null||b.supK!=null?'Time of Use':'Standard';
+  return{b,n,unk};
+}
+function finalize(b){const e=enrich(b);b.eTotal=e.eTot;b.wTotal=e.wTot;b.sTotal=e.sTot;b.season=e.seas;if(b.amount==null)b.amount=e.sum;return b}
+let sitePending=null;
+function siteReport(p){const e=enrich(p.b),diff=r2(e.sum-e.amt);return(p.unk.length?' Lines not recognised: '+p.unk.join('; ')+'.':'')+(Math.abs(diff)<.005?' Line items add up to the bill amount, '+usd(e.amt,2)+'.':' Line items add up to '+usd(e.sum,2)+' against a bill amount of '+usd(e.amt,2)+'.')}
+async function readSite(){
+  const msg=$('siteMsg'),files=[...$('siteFile').files];sitePending=null;$('btnSiteAll').hidden=true;
+  const texts=files.length?await Promise.all(files.map(f=>f.text())):[$('siteText').value];
+  const got=texts.map(parseSite).filter(p=>p.b.billDate&&p.n);
+  if(!got.length){msg.textContent='No bill found. The text needs the Bill Date and the Current Charge Detail table from a Billing Statement page.';return}
+  const have=new Set(raw.map(b=>b.billDate));
+  if(got.length===1){
+    const p=got[0],on=have.has(p.b.billDate);formReset();formFill(p.b);
+    if(on){editing=p.b.billDate;$('formTitle').textContent='Edit the bill of '+fdate(editing);$('btnDelete').hidden=false}
+    $('formBox').open=true;$('formMsg').textContent='';
+    msg.textContent='Read the bill of '+fdate(p.b.billDate)+', '+p.n+' charge lines.'+siteReport(p)+(on?' This bill is already on file, so saving replaces it.':'')+' Check the form below, then save.';
+    $('formBox').scrollIntoView({block:'start'});return;
+  }
+  sitePending=got.map(p=>p.b);const fresh=got.filter(p=>!have.has(p.b.billDate)).length,odd=got.filter(p=>p.unk.length||Math.abs(enrich(p.b).sum-enrich(p.b).amt)>.005);
+  msg.textContent='Read '+got.length+' bills: '+fresh+' new, '+(got.length-fresh)+' already on file and will be replaced.'+(odd.length?' Check these before saving, their lines do not all add up: '+odd.map(p=>fdate(p.b.billDate)).join(', ')+'.':' Every bill adds up.');
+  $('btnSiteAll').hidden=false;$('btnSiteAll').textContent='Save all '+got.length;
+}
+async function saveSiteAll(){
+  if(!sitePending)return;const list=sitePending,msg=$('siteMsg');sitePending=null;$('btnSiteAll').hidden=true;let done=0;
+  await putMany(list.map(finalize));done=list.length;msg.textContent='Saved '+done+' bills.'+savedNote();$('siteFile').value='';$('siteText').value='';
+  render();
+}
+function drawBillTable(){
+  const t=$('billTable');t.textContent='';
+  const cols=[['Bill date',e=>fdate(e.billDate)],['Service',e=>e.lab],['Amount',e=>usd(e.amt,2)],['kWh',e=>num(e.kwh)],['kWh/day',e=>e.kwh!=null?num(e.kwh/e.days,1):''],['¢/kWh',e=>e.allin!=null?num(e.allin,2):''],['Water '+WU,e=>num(e.wUse)],['Electric',e=>usd(e.eTot,2)],['Water',e=>usd(e.wTot,2)],['Sewer',e=>usd(e.sTot,2)],['Plan',e=>e.plan||''],['Check',e=>Math.abs(e.sum-e.amt)<.005?'OK':'Off by '+usd(e.sum-e.amt,2)]];
+  const hr=el('tr');cols.forEach(c=>hr.append(el('th',{text:c[0]})));t.append(el('thead',{},hr));const tb=el('tbody');
+  for(const e of all.slice().reverse()){const tr=el('tr',{tabindex:'0',onclick:()=>editBill(e.billDate),onkeydown:ev=>{if(ev.key==='Enter')editBill(e.billDate)}});cols.forEach(c=>tr.append(el('td',{text:c[1](e)})));tb.append(tr)}
+  t.append(tb);
+}
+
+/* ---------- routing and render ---------- */
+const TABS={overview:vOverview,electric:vElectric,water:vWater,costs:vCosts,bills:null};
+function tab(){const h=location.hash.slice(1);return h in TABS?h:'overview'}
+function render(){
+  const t=tab(),v=$('view');
+  document.querySelectorAll('#tabs a').forEach(a=>a.getAttribute('href')==='#'+t?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
+  drawChips();setStatus();
+  $('chips').style.display=t==='bills'?'none':'';
+  $('billsPane').hidden=t!=='bills';v.textContent='';
+  if(t==='bills'){drawBillTable();return}
+  if(!all.length){v.append(el('div',{class:'card empty',text:mode==='loading'?'Loading bills from your sheet.':'No bills on file yet. Open the Bills tab to connect your sheet, add a bill, or import a spreadsheet.'}));return}
+  TABS[t](v,inRange());
+}
+wireBills();
+addEventListener('hashchange',()=>{render();scrollTo(0,0)});
+let rz=0,lastW=innerWidth;addEventListener('resize',()=>{if(innerWidth===lastW)return;lastW=innerWidth;clearTimeout(rz);rz=setTimeout(render,150)});
+initStore();
+</script>
+<script>if('serviceWorker' in navigator&&/^https:$|^http:$/.test(location.protocol)&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
 </body>
 </html>

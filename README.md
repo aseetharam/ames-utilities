@@ -1,25 +1,94 @@
-# Home Utilities Analytics PWA
+# Ames utility bills (PWA)
 
-A zero-build Progressive Web App designed for GitHub Pages that reads and updates a private Google Sheet through a token-protected Google Apps Script Web App (`/exec`).
+A phone-first dashboard for electricity, water, sewer, storm water and recycling
+bills. Static site (no build step) plus a Google Apps Script backend that stores one
+row per bill in a private Google Sheet.
 
-## Architecture & Privacy
-- **No private data in GitHub**: Your `/exec` URL, secret token, and cached utility history are stored exclusively in browser `localStorage`. The repository contains only static code and a small synthetic demo dataset.
-- **CORS-safe token transport**: All read and write calls use `POST` with `Content-Type: text/plain;charset=utf-8` and pass the secret token inside the JSON body rather than URL query parameters, avoiding both CORS preflight failures and query-string log exposure.
-- **Sheet layout preservation**: `apps-script/Code.gs` skips blank separator rows and repeated yearly headers when reading, updates existing `(Year, Month)` rows in place while preserving column J formulas, and automatically appends a formatted 12-month block when you enter a new year.
+```
+index.html              the whole app (charts, bill entry, import/export)
+manifest.webmanifest    install metadata
+sw.js                   offline cache for the app's own files
+icons/                  home-screen icons
+apps-script/Code.gs     Google Sheet backend (deploy as a web app)
+```
 
-## 1. Set Up Google Apps Script
-1. Open your private Google Sheet and go to **Extensions > Apps Script**.
-2. Replace the default code with the contents of `apps-script/Code.gs`.
-3. Open **Project Settings > Script Properties** and add two properties:
-   - `API_TOKEN`: A long random string (for example, output of `openssl rand -hex 24`).
-   - `SHEET_NAME`: The exact tab name containing your utilities data (if omitted, the first tab is used).
-4. Click **Deploy > New deployment > Web app**:
-   - **Execute as**: `Me`
-   - **Who has access**: `Anyone`
-5. Authorize the script and copy the resulting `https://script.google.com/macros/s/.../exec` URL.
+## 1. Sheet and script
+
+Use a personal Google account. A Workspace account may block "Anyone" web apps.
+
+1. Create a new Google Sheet. Leave sharing as Restricted.
+2. Extensions > Apps Script. Replace the editor contents with `apps-script/Code.gs`.
+3. Select the `setup` function and click Run. Approve the permission prompt.
+   This creates a `Bills` tab with the header row.
+4. Open the execution log and copy the value after `TOKEN:`.
+5. Deploy > New deployment > type Web app.
+   - Execute as: Me
+   - Who has access: Anyone
+6. Copy the web app URL (it ends in `/exec`).
+
+After editing `Code.gs` later, use Deploy > Manage deployments > Edit > New version,
+so the URL stays the same.
 
 ## 2. Host on GitHub Pages
-1. Push the contents of this folder to a GitHub repository.
-2. In GitHub, open **Settings > Pages**, choose **Deploy from a branch**, select `main` and `/ (root)`, and save.
-3. Open your GitHub Pages URL in Chrome, Edge, or Safari, click **Settings** in the app header, paste your `/exec` URL and `API_TOKEN`, and click **Save & Sync**.
-4. Install the PWA to your phone or desktop via the browser's **Install App** / **Add to Home Screen** prompt.
+
+1. Create a repository and push `index.html`, `manifest.webmanifest`, `sw.js` and
+   `icons/`. Including `apps-script/` is optional; it holds no secret.
+2. Settings > Pages > Deploy from a branch > `main` / root.
+3. Open `https://<user>.github.io/<repo>/` on the phone.
+4. Add to Home Screen (Chrome: Install app; Safari: Share > Add to Home Screen).
+
+## 3. Connect and load the history
+
+1. In the app: Bills > Connection. Paste the web app URL and token, then
+   "Save and test connection". It should report "Connected."
+2. Load the existing bills, either way:
+   - Bills > Import bills: choose `ames_utility_bills.tsv`, Check rows, Import.
+   - Or paste the TSV into the `Bills` tab of the sheet (header in row 1) and reopen the app.
+
+## Monthly use
+
+1. On the city utility site: Billing History > open the Billing Statement > save the
+   page as text, or select all and copy.
+2. In the app: Bills > Add a bill from the city website. Choose the file or paste,
+   then Read statement.
+3. The form fills in and reports whether the line items add up to the bill amount.
+   Save.
+
+Several statement files can be selected at once. A bill whose date is already on
+file is replaced, not duplicated.
+
+## How data moves
+
+- The sheet is the source of truth. Its columns are the same 41 columns as the
+  original spreadsheet, so it stays readable and editable by hand. Derived columns
+  (kWh/day, all-in $/kWh, sum of line items, check) are rewritten on every save.
+- The app keeps a copy of all bills on the device, so charts open instantly and
+  work offline.
+- A change made offline is queued on the device and sent when the connection
+  returns. The header shows "N waiting to sync" until then.
+- Rows are matched on Bill Date. Edits made directly in the sheet appear in the app
+  the next time it opens or returns to the foreground.
+
+## Updating the app
+
+Edit `index.html`, then bump `VERSION` in `sw.js` (for example `utility-v2`) and
+push. Phones pick up the new copy on the second launch after the push.
+
+## Security notes
+
+- Anyone can load the site, which is an empty app. Reading or writing bills
+  requires the token.
+- The token is a password for this sheet's `Bills` tab. It is stored in the
+  browser's local storage on each device, never in the repository. If a device is
+  lost, run `resetToken` in the script editor and enter the new token on the others.
+- A saved statement file contains the utility account number and session links.
+  The app reads only the bill figures, but do not commit those files to the repo.
+- On iOS, a Home Screen app has its own storage, so enter the connection settings
+  after installing.
+
+## Conventions used in the charts
+
+- Each bill is assigned to the month containing the midpoint of its electric read
+  period (the Dec 17 bill is "Nov" service).
+- Water usage is labelled cubic feet. Change `WU` near the top of the script in
+  `index.html` if the unit is different.
